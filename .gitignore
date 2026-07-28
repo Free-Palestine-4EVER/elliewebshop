@@ -1,0 +1,5 @@
+firebase-account.json
+data/*.tmp
+__pycache__/
+*.pyc
+shots/

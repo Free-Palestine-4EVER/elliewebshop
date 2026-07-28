@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cart — Saint Fetch</title>
+<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<link rel="stylesheet" href="/assets/store.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+
+<main>
+  <div id="cart-view">
+    <div class="page-head"><h1 id="title"></h1></div>
+    <div class="cartgrid" id="cartgrid"></div>
+  </div>
+  <div id="confirm-view" style="display:none"></div>
+</main>
+
+<footer class="site" id="site-footer"></footer>
+
+<script src="/assets/store.js"></script>
+<script>
+(async () => {
+  const { t, esc, money, nameOf, priceOf, renderChrome, cartGet, cartSet, isAr } = AE;
+  const store = await renderChrome("cart");
+  const s = store.settings || {};
+  document.getElementById("title").textContent = t("cart_title");
+
+  let payment = (s.payments || {}).cod !== false ? "cod" : "cliq";
+
+  function lines() {
+    const c = cartGet();
+    const out = [];
+    for (const it of c) {
+      const p = store.products.find((x) => x.id === it.productId);
+      if (!p) continue;
+      let v = null, label = "";
+      if (it.variantId) {
+        v = (p.variants || []).find((x) => x.id === it.variantId);
+        if (!v) continue;
+        label = Object.entries(v.options || {}).map(([k, x]) => `${k}: ${x}`).join(" / ");
+      }
+      const pr = priceOf(p, v || undefined);
+      const img = (v && v.image) || (p.images || [])[0] || "";
+      const maxStock = v ? v.stock : p.stock;
+      out.push({ it, p, v, label, price: pr.now, img, maxStock });
+    }
+    return out;
+  }
+
+  function render() {
+    const ls = lines();
+    const grid = document.getElementById("cartgrid");
+    if (!ls.length) {
+      grid.innerHTML = `<div class="cartbox" style="grid-column:1/-1"><div class="empty">
+        <div class="e">🛒</div><p>${t("cart_empty")}<br><span style="font-weight:500">${t("cart_empty_d")}</span></p>
+        <a class="btn big" href="/shop.html">${t("go_shop")}</a></div></div>`;
+      return;
+    }
+    const subtotal = ls.reduce((sum, l) => sum + l.price * l.it.qty, 0);
+    const freeOver = +(s.freeDeliveryOver ?? 25);
+    const fee = subtotal >= freeOver ? 0 : +(s.deliveryFee ?? 2);
+    const total = subtotal + fee;
+
+    const items = ls.map((l, i) => `
+      <div class="citem">
+        <a class="im" href="/product.html?id=${l.p.id}">${l.img ? `<img src="${esc(l.img)}">` : ""}</a>
+        <div>
+          <h4>${esc(nameOf(l.p))}</h4>
+          ${l.label ? `<div class="v">${esc(l.label)}</div>` : ""}
+          <div class="p">${money(l.price)}</div>
+        </div>
+        <div class="right">
+          <div class="qty sm">
+            <button data-dec="${i}">−</button><input value="${l.it.qty}" data-q="${i}" inputmode="numeric"><button data-inc="${i}">+</button>
+          </div>
+          <button class="rm" data-rm="${i}">✕ ${isAr() ? "احذف" : "Remove"}</button>
+        </div>
+      </div>`).join("");
+
+    const payButtons = [];
+    if ((s.payments || {}).cod !== false) payButtons.push(`<button data-pay="cod" class="${payment === "cod" ? "on" : ""}">${t("cod")}</button>`);
+    if ((s.payments || {}).cliq !== false) payButtons.push(`<button data-pay="cliq" class="${payment === "cliq" ? "on" : ""}">${t("cliq")}</button>`);
+
+    grid.innerHTML = `
+      <div class="cartbox">${items}</div>
+      <div class="panel">
+        <h3>${t("summary")}</h3>
+        <div class="sumline"><span>${t("subtotal")}</span><span>${money(subtotal)}</span></div>
+        <div class="sumline"><span>${t("delivery")}</span><span>${fee === 0 ? t("free") + " 🎉" : money(fee)}</span></div>
+        ${fee > 0 ? `<div class="sumline" style="font-size:12px;color:var(--mut)"><span>${t("free_note", { n: freeOver })}</span><span></span></div>` : ""}
+        <div class="sumline total"><span>${t("total")}</span><span>${money(total)}</span></div>
+
+        <h3 style="margin-top:22px">${t("your_details")}</h3>
+        <div class="err" id="err"></div>
+        <div class="field"><label>${t("name")}</label><input id="f-name" autocomplete="name"></div>
+        <div class="field"><label>${t("phone")}</label><input id="f-phone" autocomplete="tel" inputmode="tel" placeholder="07X XXX XXXX"></div>
+        <div class="field"><label>${t("city")}</label><input id="f-city" value="${isAr() ? "عمّان" : "Amman"}"></div>
+        <div class="field"><label>${t("address")}</label><textarea id="f-address" rows="2"></textarea></div>
+        <div class="field"><label>${t("note")}</label><input id="f-note"></div>
+        <div class="field"><label>${t("payment")}</label><div class="payopt">${payButtons.join("")}</div></div>
+        <button class="btn big wide" id="place">${t("place")}</button>
+      </div>`;
+
+    // bindings
+    grid.querySelectorAll("[data-dec]").forEach((b) => b.onclick = () => bump(+b.dataset.dec, -1));
+    grid.querySelectorAll("[data-inc]").forEach((b) => b.onclick = () => bump(+b.dataset.inc, +1));
+    grid.querySelectorAll("[data-q]").forEach((inp) => inp.onchange = () => {
+      const i = +inp.dataset.q; const c = cartGet();
+      c[i].qty = Math.max(1, Math.min(50, parseInt(inp.value) || 1));
+      cartSet(c); render();
+    });
+    grid.querySelectorAll("[data-rm]").forEach((b) => b.onclick = () => {
+      const c = cartGet(); c.splice(+b.dataset.rm, 1); cartSet(c); render();
+    });
+    grid.querySelectorAll("[data-pay]").forEach((b) => b.onclick = () => { payment = b.dataset.pay; render(); });
+    grid.querySelector("#place").onclick = place;
+
+    // restore typed values
+    for (const k of ["name", "phone", "city", "address", "note"]) {
+      const el = grid.querySelector("#f-" + k);
+      const saved = sessionStorage.getItem("ae_f_" + k);
+      if (saved && !el.value) el.value = saved;
+      el.addEventListener("input", () => sessionStorage.setItem("ae_f_" + k, el.value));
+    }
+  }
+
+  function bump(i, d) {
+    const c = cartGet();
+    c[i].qty = Math.max(1, Math.min(50, c[i].qty + d));
+    cartSet(c); render();
+  }
+
+  async function place() {
+    const btn = document.getElementById("place");
+    const err = document.getElementById("err");
+    err.style.display = "none";
+    const customer = {
+      name: document.getElementById("f-name").value.trim(),
+      phone: document.getElementById("f-phone").value.trim(),
+      city: document.getElementById("f-city").value.trim(),
+      address: document.getElementById("f-address").value.trim(),
+      note: document.getElementById("f-note").value.trim(),
+    };
+    btn.disabled = true; btn.textContent = t("placing");
+    try {
+      const r = await fetch("/api/orders", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customer, payment, items: cartGet() }),
+      });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || "Error");
+      cartSet([]);
+      for (const k of ["name", "phone", "city", "address", "note"]) sessionStorage.removeItem("ae_f_" + k);
+      showConfirm(data);
+    } catch (e) {
+      err.textContent = e.message; err.style.display = "block";
+      btn.disabled = false; btn.textContent = t("place");
+      err.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }
+
+  function showConfirm(data) {
+    document.getElementById("cart-view").style.display = "none";
+    const cv = document.getElementById("confirm-view");
+    cv.style.display = "block";
+    cv.innerHTML = `
+      <div class="confirm">
+        <div class="badge">🎉</div>
+        <h1>${t("confirm_t")}</h1>
+        <p style="margin-top:8px">${t("confirm_d")}</p>
+        <p style="margin-top:14px;font-weight:700;color:var(--ink)">${t("confirm_keep")}</p>
+        <div class="num">${esc(data.number)}</div>
+        ${data.payment === "cliq" && data.cliqAlias ? `<div class="cliqbox">💳 ${t("cliq_pay", { total: data.total, alias: data.cliqAlias })}</div>` : ""}
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap">
+          <a class="btn ghost" href="/track.html?number=${encodeURIComponent(data.number)}">📦 ${t("track")}</a>
+          <a class="btn" href="/shop.html">${t("continue")}</a>
+        </div>
+      </div>`;
+    window.scrollTo(0, 0);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>

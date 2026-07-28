@@ -1,0 +1,44 @@
+[
+  {
+    "id": "c-dogs",
+    "name_en": "Dogs",
+    "name_ar": "كلاب",
+    "emoji": "🐶",
+    "order": 1
+  },
+  {
+    "id": "c-cats",
+    "name_en": "Cats",
+    "name_ar": "قطط",
+    "emoji": "🐱",
+    "order": 2
+  },
+  {
+    "id": "c-birds",
+    "name_en": "Birds",
+    "name_ar": "طيور",
+    "emoji": "🐦",
+    "order": 3
+  },
+  {
+    "id": "c-small",
+    "name_en": "Small pets",
+    "name_ar": "حيوانات صغيرة",
+    "emoji": "🐹",
+    "order": 4
+  },
+  {
+    "id": "c-care",
+    "name_en": "Litter & care",
+    "name_ar": "رمل وعناية",
+    "emoji": "🧻",
+    "order": 5
+  },
+  {
+    "id": "c-human",
+    "name_en": "For humans",
+    "name_ar": "للبشر",
+    "emoji": "🧍",
+    "order": 6
+  }
+]

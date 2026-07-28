@@ -1,0 +1,149 @@
+[
+  {
+    "id": "o-ea9c108cd4",
+    "number": "SF-1001",
+    "customer": {
+      "name": "Rana Haddad",
+      "phone": "0791112233",
+      "city": "Amman",
+      "address": "Abdoun, Fawzi Al-Qawuqji St 14",
+      "note": ""
+    },
+    "items": [
+      {
+        "productId": "p-collar",
+        "variantId": "v-sf-collar-m-red",
+        "name": "The Saint Fetch Collar",
+        "name_ar": "طوق سينت فيتش",
+        "variantLabel": "Size: M / Color: Red",
+        "qty": 1,
+        "price": 15,
+        "image": "/uploads/collar-red.svg"
+      },
+      {
+        "productId": "p-treats",
+        "variantId": "",
+        "name": "Crunchy Chicken Treats 200g",
+        "name_ar": "مكافآت الدجاج المقرمشة ٢٠٠ غم",
+        "variantLabel": "",
+        "qty": 2,
+        "price": 4,
+        "image": "/uploads/treats.svg"
+      }
+    ],
+    "subtotal": 23.0,
+    "deliveryFee": 2.0,
+    "total": 25.0,
+    "payment": "cod",
+    "status": "delivered",
+    "createdAt": "2026-07-12T02:14:47",
+    "history": [
+      {
+        "status": "new",
+        "at": "2026-07-12T02:14:47"
+      },
+      {
+        "status": "preparing",
+        "at": "2026-07-12T02:14:47"
+      },
+      {
+        "status": "delivered",
+        "at": "2026-07-12T02:14:47"
+      }
+    ]
+  },
+  {
+    "id": "o-2331082f23",
+    "number": "SF-1002",
+    "customer": {
+      "name": "Omar Khalil",
+      "phone": "0785556677",
+      "city": "Amman",
+      "address": "Jabal Al-Weibdeh, College St 3",
+      "note": ""
+    },
+    "items": [
+      {
+        "productId": "p-dogfood",
+        "variantId": "",
+        "name": "Happy Bowl Dry Food 10kg",
+        "name_ar": "طعام هابي بول الجاف ١٠ كغم",
+        "variantLabel": "",
+        "qty": 1,
+        "price": 18,
+        "image": "/uploads/dogfood.svg"
+      },
+      {
+        "productId": "p-leash",
+        "variantId": "",
+        "name": "Walk Easy Leash 2m",
+        "name_ar": "رباط ووك إيزي ٢ متر",
+        "variantLabel": "",
+        "qty": 1,
+        "price": 8,
+        "image": "/uploads/leash.svg"
+      }
+    ],
+    "subtotal": 26.0,
+    "deliveryFee": 0.0,
+    "total": 26.0,
+    "payment": "cliq",
+    "status": "preparing",
+    "createdAt": "2026-07-12T02:14:47",
+    "history": [
+      {
+        "status": "new",
+        "at": "2026-07-12T02:14:47"
+      },
+      {
+        "status": "preparing",
+        "at": "2026-07-12T02:14:47"
+      }
+    ]
+  },
+  {
+    "id": "o-6896def39a",
+    "number": "SF-1003",
+    "customer": {
+      "name": "Lina Nassar",
+      "phone": "0779998811",
+      "city": "Amman",
+      "address": "Khalda, Wasfi Al-Tal St 88",
+      "note": "Please call before delivery"
+    },
+    "items": [
+      {
+        "productId": "p-mouse",
+        "variantId": "",
+        "name": "Chase Mouse Toy",
+        "name_ar": "لعبة الفأر تشيس",
+        "variantLabel": "",
+        "qty": 2,
+        "price": 4,
+        "image": "/uploads/mouse.svg"
+      },
+      {
+        "productId": "p-tower",
+        "variantId": "",
+        "name": "Scratch & Perch Tower",
+        "name_ar": "برج الخربشة والتسلق",
+        "variantLabel": "",
+        "qty": 1,
+        "price": 26,
+        "image": "/uploads/tower.svg"
+      }
+    ],
+    "subtotal": 34.0,
+    "deliveryFee": 0.0,
+    "total": 34.0,
+    "payment": "cod",
+    "status": "new",
+    "createdAt": "2026-07-12T02:14:47",
+    "history": [
+      {
+        "status": "new",
+        "at": "2026-07-12T02:14:47"
+      }
+    ]
+  }
+]

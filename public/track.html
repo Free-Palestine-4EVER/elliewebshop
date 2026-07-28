@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Track order — Saint Fetch</title>
+<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<link rel="stylesheet" href="/assets/store.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+
+<main>
+  <div class="confirm" style="margin-top:34px">
+    <div class="badge">📦</div>
+    <h1 id="t-title"></h1>
+    <p id="t-desc" style="margin-top:8px"></p>
+    <div class="err" id="err" style="text-align:start;margin-top:16px"></div>
+    <div style="text-align:start;margin-top:18px">
+      <div class="field"><label id="l-num"></label><input id="f-num" placeholder="SF-1001"></div>
+      <div class="field"><label id="l-phone"></label><input id="f-phone" inputmode="tel" placeholder="07X XXX XXXX"></div>
+      <button class="btn big wide" id="go"></button>
+    </div>
+  </div>
+  <div class="timeline" id="timeline"></div>
+</main>
+
+<footer class="site" id="site-footer"></footer>
+
+<script src="/assets/store.js"></script>
+<script>
+(async () => {
+  const { t, esc, money, renderChrome, isAr } = AE;
+  await renderChrome("track");
+  document.getElementById("t-title").textContent = t("track_t");
+  document.getElementById("t-desc").textContent = t("track_d");
+  document.getElementById("l-num").textContent = t("order_no");
+  document.getElementById("l-phone").textContent = t("phone");
+  const go = document.getElementById("go");
+  go.textContent = t("track_btn");
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("number")) document.getElementById("f-num").value = params.get("number");
+
+  const STEPS = ["new", "preparing", "delivered"];
+
+  go.onclick = async () => {
+    const err = document.getElementById("err");
+    err.style.display = "none";
+    const number = document.getElementById("f-num").value.trim();
+    const phone = document.getElementById("f-phone").value.trim();
+    const tl = document.getElementById("timeline");
+    tl.innerHTML = "";
+    try {
+      const r = await fetch(`/api/track?number=${encodeURIComponent(number)}&phone=${encodeURIComponent(phone)}`);
+      if (!r.ok) throw new Error(t("not_found"));
+      const o = await r.json();
+      const doneIdx = o.status === "cancelled" ? -1 : STEPS.indexOf(o.status);
+      const when = (st) => {
+        const h = (o.history || []).filter((x) => x.status === st).pop();
+        return h ? h.at.replace("T", " · ") : "";
+      };
+      let html = `<h3 style="font-weight:800;font-size:17px;margin-bottom:6px">${esc(o.number)} — ${money(o.total)}</h3>
+        <p style="color:var(--mut);font-size:13px;margin-bottom:14px">${o.items.map((i) =>
+          esc((isAr() && i.name_ar ? i.name_ar : i.name)) + " ×" + i.qty).join(" · ")}</p>`;
+      if (o.status === "cancelled") {
+        html += `<div class="tstep done"><div><div class="tt">✕ ${t("st_cancelled")}</div><div class="td">${when("cancelled")}</div></div></div>`;
+      } else {
+        for (let i = 0; i < STEPS.length; i++) {
+          const st = STEPS[i];
+          const done = i <= doneIdx;
+          html += `<div class="tstep ${done ? "done" : ""}">
+            <div><div class="tt">${done ? "✓ " : ""}${t("st_" + st)}</div>
+            <div class="td">${done ? esc(when(st)) : t("st_" + st + "_d")}</div></div></div>`;
+        }
+      }
+      tl.innerHTML = html;
+      tl.scrollIntoView({ behavior: "smooth", block: "center" });
+    } catch (e) {
+      err.textContent = e.message; err.style.display = "block";
+    }
+  };
+})();
+</script>
+</body>
+</html>

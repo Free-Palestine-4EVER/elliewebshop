@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product — Saint Fetch</title>
+<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<link rel="stylesheet" href="/assets/store.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+
+<main>
+  <div class="wrap" style="padding-top:18px"><a href="/shop.html" id="back" style="font-size:13.5px;font-weight:700;color:var(--green-d)"></a></div>
+  <section class="pd" id="pd"></section>
+  <div class="sec"><h2 id="rel-h"></h2></div>
+  <section class="grid" id="related" style="padding-bottom:30px"></section>
+</main>
+
+<footer class="site" id="site-footer"></footer>
+
+<script src="/assets/store.js"></script>
+<script>
+(async () => {
+  const { t, esc, money, nameOf, catName, priceOf, renderChrome, productCard, bindQuickAdd, cartAdd, isAr } = AE;
+  const store = await renderChrome("product");
+  document.getElementById("back").textContent = t("back_shop");
+  const id = new URLSearchParams(location.search).get("id");
+  const p = store.products.find((x) => x.id === id);
+  const pd = document.getElementById("pd");
+  if (!p) { pd.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="e">🙀</div><p>${t("no_results")}</p><a class="btn" href="/shop.html">${t("go_shop")}</a></div>`; return; }
+  document.title = nameOf(p) + " — Saint Fetch";
+
+  const cat = store.categories.find((c) => c.id === p.categoryId);
+  let selImg = 0;
+  let selOpts = {};           // {AttrName: value}
+  let qty = 1;
+
+  const variants = p.variants || [];
+  const attrs = p.attributes || [];
+  const isVar = p.type === "variable" && attrs.length && variants.length;
+
+  function currentVariant() {
+    if (!isVar) return null;
+    if (Object.keys(selOpts).length !== attrs.length) return null;
+    return variants.find((v) => attrs.every((a) => (v.options || {})[a.name] === selOpts[a.name])) || null;
+  }
+  function optionAvailable(attrName, value) {
+    // available if some variant with this value (and other currently selected values) has stock
+    return variants.some((v) => {
+      if ((v.options || {})[attrName] !== value) return false;
+      for (const a of attrs) {
+        if (a.name === attrName) continue;
+        if (selOpts[a.name] && (v.options || {})[a.name] !== selOpts[a.name]) return false;
+      }
+      return (v.stock || 0) > 0;
+    });
+  }
+
+  function galleryImages() {
+    const imgs = (p.images || []).slice();
+    const cv = currentVariant();
+    if (cv && cv.image && !imgs.includes(cv.image)) imgs.unshift(cv.image);
+    return imgs.length ? imgs : [""];
+  }
+
+  function render() {
+    const cv = currentVariant();
+    const pr = priceOf(p, cv || undefined);
+    const stock = isVar ? (cv ? cv.stock : null) : p.stock;
+    const imgs = galleryImages();
+    if (selImg >= imgs.length) selImg = 0;
+
+    let stockLine = "";
+    if (stock === null) stockLine = `<div class="stockline">${t("choose")} ↓</div>`;
+    else if (stock <= 0) stockLine = `<div class="stockline out">✗ ${t("out_stock")}</div>`;
+    else if (stock <= 5) stockLine = `<div class="stockline low">⚠ ${t("low_stock", { n: stock })}</div>`;
+    else stockLine = `<div class="stockline ok">✓ ${t("in_stock")}</div>`;
+
+    const optHtml = attrs.map((a) => `
+      <div class="optgroup"><div class="lbl">${esc(a.name)}</div>
+      <div class="optrow">${a.values.map((v) => {
+        const on = selOpts[a.name] === v;
+        const avail = optionAvailable(a.name, v);
+        return `<button class="opt ${on ? "on" : ""}" data-attr="${esc(a.name)}" data-val="${esc(v)}" ${avail ? "" : "disabled"}>${esc(v)}</button>`;
+      }).join("")}</div></div>`).join("");
+
+    const canAdd = isVar ? (cv && cv.stock > 0) : (p.stock > 0);
+    const sku = (cv && cv.sku) || p.sku || "";
+
+    pd.innerHTML = `
+      <div class="gallery">
+        <div class="main">${imgs[selImg] ? `<img src="${esc(imgs[selImg])}" alt="${esc(nameOf(p))}">` : ""}</div>
+        ${imgs.length > 1 ? `<div class="thumbs">${imgs.map((u, i) =>
+          `<button class="${i === selImg ? "on" : ""}" data-th="${i}">${u ? `<img src="${esc(u)}">` : ""}</button>`).join("")}</div>` : ""}
+      </div>
+      <div>
+        ${p.brand || cat ? `<div class="brand">${esc([p.brand, cat ? catName(cat) : ""].filter(Boolean).join(" · "))}</div>` : ""}
+        <h1>${esc(nameOf(p))}</h1>
+        <div class="price">${pr.sale != null ? `<s>${money(pr.base)}</s>` : ""}${money(pr.now)}</div>
+        ${stockLine}
+        ${optHtml}
+        <div class="qtyrow">
+          <div class="qty">
+            <button id="q-dec">−</button><input id="qv" value="${qty}" inputmode="numeric"><button id="q-inc">+</button>
+          </div>
+          <button class="btn big" id="addbtn" ${canAdd ? "" : "disabled"}>🛒 ${t("add_to_cart")}</button>
+        </div>
+        ${p.desc_en || p.desc_ar ? `<div class="desc">${esc(isAr() && p.desc_ar ? p.desc_ar : p.desc_en)}</div>` : ""}
+        ${sku ? `<div class="meta-line">${t("sku")}: ${esc(sku)}</div>` : ""}
+      </div>`;
+
+    pd.querySelectorAll(".opt").forEach((b) => b.onclick = () => {
+      const a = b.dataset.attr, v = b.dataset.val;
+      if (selOpts[a] === v) delete selOpts[a]; else selOpts[a] = v;
+      render();
+    });
+    pd.querySelectorAll("[data-th]").forEach((b) => b.onclick = () => { selImg = +b.dataset.th; render(); });
+    const qv = pd.querySelector("#qv");
+    pd.querySelector("#q-dec").onclick = () => { qty = Math.max(1, qty - 1); render(); };
+    pd.querySelector("#q-inc").onclick = () => { qty = Math.min(50, qty + 1); render(); };
+    qv.onchange = () => { qty = Math.max(1, Math.min(50, parseInt(qv.value) || 1)); render(); };
+    pd.querySelector("#addbtn").onclick = () => {
+      if (isVar) {
+        const cv2 = currentVariant();
+        if (!cv2) { AE.toast(t("choose") + " ↑"); return; }
+        cartAdd(p.id, cv2.id, qty);
+      } else cartAdd(p.id, "", qty);
+    };
+  }
+  render();
+
+  // related
+  document.getElementById("rel-h").textContent = t("related");
+  const rel = store.products.filter((x) => x.id !== p.id && (x.categoryId === p.categoryId)).slice(0, 4);
+  const rel2 = rel.length ? rel : store.products.filter((x) => x.id !== p.id).slice(0, 4);
+  document.getElementById("related").innerHTML = rel2.map((x) => productCard(x, store)).join("");
+  bindQuickAdd(document.getElementById("related"), store);
+})();
+</script>
+</body>
+</html>

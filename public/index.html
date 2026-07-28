@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saint Fetch — Pet Store, Amman</title>
+<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<link rel="stylesheet" href="/assets/store.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+
+<main>
+  <section class="hero" id="hero"></section>
+  <div class="sec"><h2 id="shopby-h"></h2></div>
+  <section class="cats" id="cats"></section>
+  <div class="sec"><h2 id="feat-h"></h2><a href="/shop.html" id="feat-all"></a></div>
+  <section class="grid" id="featured"></section>
+  <div class="sec"><h2 id="best-h"></h2><a href="/shop.html" id="best-all"></a></div>
+  <section class="grid" id="best"></section>
+  <div class="strip" id="strip"></div>
+</main>
+
+<footer class="site" id="site-footer"></footer>
+
+<script src="/assets/store.js"></script>
+<script>
+(async () => {
+  const { t, esc, nameOf, catName, renderChrome, productCard, bindQuickAdd, isAr } = AE;
+  const store = await renderChrome("home");
+  const s = store.settings || {};
+  const hero = s.hero || {};
+
+  // hero
+  const kicker = isAr() && hero.kicker_ar ? hero.kicker_ar : (hero.kicker || "");
+  const title = isAr() && hero.title_ar ? hero.title_ar : (hero.title || "");
+  const sub = isAr() && hero.sub_ar ? hero.sub_ar : (hero.sub || "");
+  const cta = isAr() && hero.ctaText_ar ? hero.ctaText_ar : (hero.ctaText || t("hero_cta"));
+  const heroImg = hero.image ? `<img class="art" src="${esc(hero.image)}" alt="">` : "";
+  const side = (hero.sideCards || []).slice(0, 2).map((c) => `
+    <a class="mini" href="${esc(c.link || "/shop.html")}" style="background:${esc(c.bg || "#FFF3E3")}">
+      <div class="t" style="color:${esc(c.color || "#3a3126")}">${esc(isAr() && c.title_ar ? c.title_ar : c.title || "")}</div>
+      <div class="s" style="color:${esc(c.color || "#3a3126")}">${esc(isAr() && c.sub_ar ? c.sub_ar : c.sub || "")} →</div>
+      <span class="em">${esc(c.emoji || "🐾")}</span>
+    </a>`).join("");
+  document.getElementById("hero").innerHTML = `
+    <div class="promo">
+      ${kicker ? `<span class="k">${esc(kicker)}</span>` : ""}
+      <h1>${esc(title)}</h1>
+      <p>${esc(sub)}</p>
+      <a class="btn big" href="${esc(hero.ctaLink || "/shop.html?sale=1")}">${esc(cta)}</a>
+      ${heroImg}
+    </div>
+    <div class="side">${side}</div>`;
+
+  // categories
+  document.getElementById("shopby-h").textContent = t("shop_by");
+  document.getElementById("cats").innerHTML = store.categories.map((c) => `
+    <a class="cat" href="/shop.html?cat=${c.id}"><div class="e">${esc(c.emoji)}</div><div class="n">${esc(catName(c))}</div></a>`).join("");
+
+  // featured
+  document.getElementById("feat-h").textContent = t("featured");
+  document.getElementById("feat-all").textContent = t("see_all");
+  const featured = store.products.filter((p) => p.featured).slice(0, 8);
+  document.getElementById("featured").innerHTML = featured.map((p) => productCard(p, store)).join("");
+  if (!featured.length) { document.getElementById("feat-h").parentElement.style.display = "none"; }
+
+  // best sellers (rest)
+  document.getElementById("best-h").textContent = t("best");
+  document.getElementById("best-all").textContent = t("see_all");
+  const rest = store.products.filter((p) => !p.featured).slice(0, 8);
+  document.getElementById("best").innerHTML = rest.map((p) => productCard(p, store)).join("");
+
+  bindQuickAdd(document.body, store);
+
+  // bottom strip
+  const strip = s.saleStrip || {};
+  const st = isAr() && strip.title_ar ? strip.title_ar : (strip.title || t("subscribe_t"));
+  const sd = isAr() && strip.desc_ar ? strip.desc_ar : (strip.desc || t("subscribe_d"));
+  const wa = (s.whatsapp || "").replace(/\D/g, "");
+  document.getElementById("strip").innerHTML = `
+    <div><div class="t">${esc(st)}</div><div class="d">${esc(sd)}</div></div>
+    <a class="btn" href="${wa ? "https://wa.me/" + wa : "#"}" target="_blank" rel="noopener">${t("subscribe_cta")}</a>`;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,57 @@
+{
+  "storeName": "Saint Fetch",
+  "announcement": "🚚 Free delivery in Amman over 25 JD · Cash on delivery & CliQ · Same-day before 2 PM",
+  "announcement_ar": "🚚 توصيل مجاني بعمّان فوق ٢٥ دينار · كاش عند التوصيل وكليك · بنفس اليوم قبل ٢ الظهر",
+  "phone": "07 9000 0000",
+  "whatsapp": "962790000000",
+  "instagram": "https://instagram.com/saintfetch",
+  "currency": "JD",
+  "deliveryFee": 2,
+  "freeDeliveryOver": 25,
+  "payments": {
+    "cod": true,
+    "cliq": true,
+    "cliqAlias": "SAINTFETCH"
+  },
+  "adminPasscode": "maryam",
+  "hero": {
+    "kicker": "This week only",
+    "kicker_ar": "هالأسبوع بس",
+    "title": "Stock up.\nTails up.",
+    "title_ar": "خزّن الأكل.\nوخلّي الذيل مبسوط.",
+    "sub": "Up to 30% off food & litter bundles — the boring stuff, cheaper, delivered before dinner.",
+    "sub_ar": "لغاية ٣٠٪ خصم على الأكل والرمل — الأغراض المملة، أرخص، وبتوصل قبل العشا.",
+    "ctaText": "Shop the deals",
+    "ctaText_ar": "تسوّق العروض",
+    "ctaLink": "/shop.html?sale=1",
+    "image": "/uploads/hero-bag.svg",
+    "sideCards": [
+      {
+        "title": "New kitten? Starter kit −20%",
+        "title_ar": "قطة جديدة؟ طقم البداية −٢٠٪",
+        "sub": "Litter box, food, first toys",
+        "sub_ar": "صندوق رمل، أكل، وأول ألعاب",
+        "emoji": "🐱",
+        "bg": "#F3EBDD",
+        "color": "#5f5744",
+        "link": "/shop.html?cat=c-cats"
+      },
+      {
+        "title": "Match your dog — human hoodies",
+        "title_ar": "لبّس حالك متل كلبك",
+        "sub": "The twinning line",
+        "sub_ar": "تشكيلة التوأمة",
+        "emoji": "🧍",
+        "bg": "#E4F0E1",
+        "color": "#3f5a4a",
+        "link": "/shop.html?cat=c-human"
+      }
+    ]
+  },
+  "saleStrip": {
+    "title": "Questions? We're one message away.",
+    "title_ar": "عندك سؤال؟ إحنا رسالة وبس.",
+    "desc": "WhatsApp us anytime — real humans, fast answers, honest advice.",
+    "desc_ar": "واتساب بأي وقت — ناس حقيقيين وردّ سريع ونصيحة صادقة."
+  }
+}

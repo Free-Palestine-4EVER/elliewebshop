@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shop — Saint Fetch</title>
+<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<link rel="stylesheet" href="/assets/store.css">
+</head>
+<body>
+<header class="site" id="site-header"></header>
+
+<main>
+  <div class="page-head"><h1 id="title"></h1></div>
+  <div class="toolbar">
+    <div class="chips" id="chips"></div>
+    <select id="sort"></select>
+    <span class="count" id="count"></span>
+  </div>
+  <section class="grid" id="grid" style="padding-bottom:30px"></section>
+  <div class="empty" id="empty" style="display:none">
+    <div class="e">🐕‍🦺</div><p id="empty-p"></p>
+  </div>
+</main>
+
+<footer class="site" id="site-footer"></footer>
+
+<script src="/assets/store.js"></script>
+<script>
+(async () => {
+  const { t, esc, nameOf, catName, priceOf, renderChrome, productCard, bindQuickAdd, isAr } = AE;
+  const store = await renderChrome("shop");
+  const params = new URLSearchParams(location.search);
+  const q = (params.get("q") || "").trim().toLowerCase();
+  const cat = params.get("cat") || "";
+  const sale = params.get("sale") === "1";
+
+  const catObj = store.categories.find((c) => c.id === cat);
+  document.title = (catObj ? catName(catObj) : "Shop") + " — Saint Fetch";
+  document.getElementById("title").textContent =
+    sale ? t("deals").replace("🔥 ", "") + " 🔥"
+    : catObj ? catName(catObj)
+    : q ? `"${q}"`
+    : t("shop");
+
+  // chips = quick category filter
+  const chips = document.getElementById("chips");
+  chips.innerHTML =
+    `<a class="fchip ${!cat && !sale ? "on" : ""}" href="/shop.html${q ? "?q=" + encodeURIComponent(q) : ""}">${t("all")}</a>` +
+    store.categories.map((c) =>
+      `<a class="fchip ${cat === c.id ? "on" : ""}" href="/shop.html?cat=${c.id}">${esc(c.emoji)} ${esc(catName(c))}</a>`).join("");
+
+  const sortSel = document.getElementById("sort");
+  sortSel.innerHTML = `
+    <option value="new">${t("sort_new")}</option>
+    <option value="pa">${t("sort_price_a")}</option>
+    <option value="pd">${t("sort_price_d")}</option>
+    <option value="nm">${t("sort_name")}</option>`;
+
+  function apply() {
+    let list = store.products.slice();
+    if (cat) list = list.filter((p) => p.categoryId === cat);
+    if (sale) list = list.filter((p) => {
+      const pr = priceOf(p);
+      if (pr.sale != null) return true;
+      return (p.variants || []).some((v) => v.salePrice != null && v.salePrice !== 0 && v.salePrice !== "");
+    });
+    if (q) list = list.filter((p) =>
+      (p.name_en + " " + (p.name_ar || "") + " " + (p.brand || "") + " " + (p.tags || []).join(" ") + " " + (p.sku || ""))
+        .toLowerCase().includes(q));
+    const v = sortSel.value;
+    if (v === "pa") list.sort((a, b) => priceOf(a).now - priceOf(b).now);
+    else if (v === "pd") list.sort((a, b) => priceOf(b).now - priceOf(a).now);
+    else if (v === "nm") list.sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+    // default "new": keep server order (newest first)
+
+    document.getElementById("count").textContent = list.length + " " + t("results");
+    document.getElementById("grid").innerHTML = list.map((p) => productCard(p, store)).join("");
+    const empty = document.getElementById("empty");
+    empty.style.display = list.length ? "none" : "block";
+    document.getElementById("empty-p").textContent = t("no_results");
+  }
+  sortSel.onchange = apply;
+  apply();
+  bindQuickAdd(document.body, store);
+})();
+</script>
+</body>
+</html>
