@@ -266,9 +266,14 @@ refusing every settings save because a regex drifted would be far worse than the
 closes. Four strings currently carry placeholders: `trust_del_t`, `free_note`, `low_stock` (`{n}`)
 and `cliq_pay` (`{total}`, `{alias}`).
 
-### Preflight assets before committing
+### Preflight assets before committing (`python3 preflight_assets.py`)
 `copy.js` and `home-defaults.js` were untracked while `index.html` and `store.js` both
 `<script src>` them. Committing the HTML without them ships a store where every label falls
 through to its raw key. Before any commit here, check that every `src`/`href`, every CSS
 `url()` and every image path in `data/*.json` resolves to a file **that is in the index**, not
 merely on disk. The repo has no remote, so nothing downstream would catch it.
+
+`preflight_assets.py` does this and exits non-zero with the exact `git add` line to run. It
+compares against `git ls-files`, not the filesystem, because a file present on disk but absent
+from the index is the whole failure. Routes are filtered out (`/`, anything with `?`, `#` or a
+`${` template literal, and `.html` pages), so only real files are checked: 38 today.
