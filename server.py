@@ -189,6 +189,50 @@ def save(name, value):
     _sync.update(degraded=True, reason=err or "Firestore write failed.", since=now_iso(), at=time.time())
     return True, None
 
+# ---------- copy overrides ----------
+# The admin blocks an edit that drops a placeholder, but that guard is client-side, so a direct
+# PUT can still store "Free delivery over JD" and silently delete the threshold from the shop.
+# The required tokens are read out of copy.js rather than hardcoded, so a new interpolated
+# string is covered the day it is added. Parsing failure falls open: refusing every save because
+# a regex changed would be far worse than the edge this protects against.
+_PLACEHOLDER_RE = re.compile(r'(\w+):\s*"((?:[^"\\]|\\.)*)"')
+
+
+def _required_placeholders():
+    try:
+        with open(os.path.join(PUBLIC, "assets", "copy.js"), "r", encoding="utf-8") as f:
+            src = f.read()
+    except OSError:
+        return {}
+    out = {}
+    for key, val in _PLACEHOLDER_RE.findall(src):
+        found = set(re.findall(r"\{\w+\}", val))
+        if found:
+            out.setdefault(key, set()).update(found)
+    return out
+
+
+def validate_copy(copy):
+    """Returns an error string, or None when the overrides are safe to store."""
+    if not isinstance(copy, dict):
+        return "copy must be an object"
+    required = _required_placeholders()
+    for key, langs in copy.items():
+        if not isinstance(langs, dict):
+            return "copy.%s must be an object of languages" % key
+        need = required.get(key)
+        if not need:
+            continue
+        for lang, text in langs.items():
+            if not isinstance(text, str) or not text.strip():
+                continue
+            missing = sorted(tok for tok in need if tok not in text)
+            if missing:
+                return ("copy.%s (%s) must keep %s in the text, otherwise that value "
+                        "disappears from the shop." % (key, lang, " and ".join(missing)))
+    return None
+
+
 def new_id(prefix):
     return prefix + "-" + hashlib.sha1(os.urandom(12)).hexdigest()[:10]
 
@@ -480,6 +524,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "not found"})
 
         if path == "/api/admin/settings":
+            if "copy" in body:
+                err = validate_copy(body.get("copy"))
+                if err:
+                    return self._send(400, {"error": err})
             s = load("settings")
             keep_pass = s.get("adminPasscode", "maryam")
             s.update(body)

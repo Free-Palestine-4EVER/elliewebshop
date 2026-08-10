@@ -249,3 +249,22 @@ before JS runs and stays correct if the override is removed.
 **This is worth much less until the ellie-lubb Firestore rules are fixed**: edits land on one
 server's disk, there is no off-box backup, and the iOS app never sees them. The red banner in
 the admin says so and clears itself on the first successful remote write.
+
+### Placeholder validation is enforced on the server too
+The admin blocks an edit that drops `{n}` / `{total}` / `{alias}`, but that guard is client-side:
+a direct `PUT /api/admin/settings` was verified to accept and store `"Free delivery over JD"`,
+which silently deletes the threshold from the trust strip. `validate_copy()` in `server.py` now
+rejects it with 400 and a message naming the key, the language and the missing token.
+
+The required tokens are **read out of `copy.js` at request time**, not hardcoded, so a new
+interpolated string is protected the day it is added. Parsing failure falls open on purpose:
+refusing every settings save because a regex drifted would be far worse than the edge this
+closes. Four strings currently carry placeholders: `trust_del_t`, `free_note`, `low_stock` (`{n}`)
+and `cliq_pay` (`{total}`, `{alias}`).
+
+### Preflight assets before committing
+`copy.js` and `home-defaults.js` were untracked while `index.html` and `store.js` both
+`<script src>` them. Committing the HTML without them ships a store where every label falls
+through to its raw key. Before any commit here, check that every `src`/`href`, every CSS
+`url()` and every image path in `data/*.json` resolves to a file **that is in the index**, not
+merely on disk. The repo has no remote, so nothing downstream would catch it.
