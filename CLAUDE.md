@@ -257,7 +257,11 @@ which silently deletes the threshold from the trust strip. `validate_copy()` in 
 rejects it with 400 and a message naming the key, the language and the missing token.
 
 The required tokens are **read out of `copy.js` at request time**, not hardcoded, so a new
-interpolated string is protected the day it is added. Parsing failure falls open on purpose:
+interpolated string is protected the day it is added, and they are tracked **per language**
+rather than unioned across them. Unioning looks equivalent today, because all four interpolated
+strings carry the same tokens in EN and AR, but it bakes in a false rejection the moment an
+Arabic phrasing legitimately drops one: the editor would refuse a correct translation and the
+owner would have no way to save it. Each language is compared against its own shipped string. Parsing failure falls open on purpose:
 refusing every settings save because a regex drifted would be far worse than the edge this
 closes. Four strings currently carry placeholders: `trust_del_t`, `free_note`, `low_stock` (`{n}`)
 and `cliq_pay` (`{total}`, `{alias}`).

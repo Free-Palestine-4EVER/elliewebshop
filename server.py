@@ -199,16 +199,30 @@ _PLACEHOLDER_RE = re.compile(r'(\w+):\s*"((?:[^"\\]|\\.)*)"')
 
 
 def _required_placeholders():
+    """{key: {lang: {tokens}}} read from copy.js.
+
+    Deliberately per LANGUAGE, not unioned across them. Unioning looks equivalent today because
+    all four interpolated strings carry the same tokens in English and Arabic, but it bakes in a
+    false rejection the moment an Arabic phrasing legitimately drops one: the editor would refuse
+    a correct translation and the shop owner would have no way to save it. Compare each language
+    against its own shipped string and that cannot happen.
+    """
     try:
         with open(os.path.join(PUBLIC, "assets", "copy.js"), "r", encoding="utf-8") as f:
             src = f.read()
     except OSError:
         return {}
+
     out = {}
-    for key, val in _PLACEHOLDER_RE.findall(src):
-        found = set(re.findall(r"\{\w+\}", val))
-        if found:
-            out.setdefault(key, set()).update(found)
+    # copy.js is `{ en: {...}, ar: {...} }`; split on the language headers so each key's tokens
+    # are attributed to the language it was declared under.
+    marks = [(m.group(1), m.start()) for m in re.finditer(r"^\s{4}(en|ar):\s*\{", src, re.M)]
+    for i, (lang, start) in enumerate(marks):
+        end = marks[i + 1][1] if i + 1 < len(marks) else len(src)
+        for key, val in _PLACEHOLDER_RE.findall(src[start:end]):
+            found = set(re.findall(r"\{\w+\}", val))
+            if found:
+                out.setdefault(key, {}).setdefault(lang, set()).update(found)
     return out
 
 
@@ -220,11 +234,15 @@ def validate_copy(copy):
     for key, langs in copy.items():
         if not isinstance(langs, dict):
             return "copy.%s must be an object of languages" % key
-        need = required.get(key)
-        if not need:
+        per_lang = required.get(key)
+        if not per_lang:
             continue
         for lang, text in langs.items():
             if not isinstance(text, str) or not text.strip():
+                continue
+            # Only what THIS language's shipped string actually carries.
+            need = per_lang.get(lang)
+            if not need:
                 continue
             missing = sorted(tok for tok in need if tok not in text)
             if missing:
