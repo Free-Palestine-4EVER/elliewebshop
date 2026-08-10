@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Shop — Saint Fetch</title>
-<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<title>Shop - Ellie</title>
+<link rel="icon" href="/assets/brand/ellie-favicon.png" type="image/png">
 <link rel="stylesheet" href="/assets/store.css">
 </head>
 <body>
@@ -18,13 +18,12 @@
     <span class="count" id="count"></span>
   </div>
   <section class="grid" id="grid" style="padding-bottom:30px"></section>
-  <div class="empty" id="empty" style="display:none">
-    <div class="e">🐕‍🦺</div><p id="empty-p"></p>
-  </div>
+  <div id="empty" style="display:none"></div>
 </main>
 
 <footer class="site" id="site-footer"></footer>
 
+<script src="/assets/copy.js"></script>
 <script src="/assets/store.js"></script>
 <script>
 (async () => {
@@ -36,7 +35,7 @@
   const sale = params.get("sale") === "1";
 
   const catObj = store.categories.find((c) => c.id === cat);
-  document.title = (catObj ? catName(catObj) : "Shop") + " — Saint Fetch";
+  document.title = (catObj ? catName(catObj) : "Shop") + " - Ellie";
   document.getElementById("title").textContent =
     sale ? t("deals").replace("🔥 ", "") + " 🔥"
     : catObj ? catName(catObj)
@@ -78,7 +77,16 @@
     document.getElementById("grid").innerHTML = list.map((p) => productCard(p, store)).join("");
     const empty = document.getElementById("empty");
     empty.style.display = list.length ? "none" : "block";
-    document.getElementById("empty-p").textContent = t("no_results");
+    // Rebuilt each time rather than toggled, so the copy follows the language toggle and the
+    // "clear the search" link only appears when there is actually a search to clear.
+    if (!list.length) {
+      const q = (new URLSearchParams(location.search).get("q") || "").trim();
+      empty.innerHTML = AE.emptyState({
+        art: AE.ART.noResults, emoji: "🙀",
+        title: t("no_results"),
+        ctaText: q ? t("all") : t("go_shop"), ctaHref: "/shop.html",
+      });
+    }
   }
   sortSel.onchange = apply;
   apply();

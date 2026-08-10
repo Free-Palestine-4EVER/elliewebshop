@@ -1,8 +1,43 @@
 #!/usr/bin/env python3
-"""Seed Saint Fetch store: demo catalog + drawn SVG product images + logo.
-Safe to re-run: overwrites data/*.json (except orders if present) and uploads/*.svg.
+"""Seed Saint Fetch / Ellie store: demo catalog + drawn SVG product images + logo.
+
+⚠️  DANGER — READ BEFORE RUNNING  ⚠️
+
+This script writes the OLD 14-product local demo catalog into data/*.json. That
+was fine when the store's real data lived in this folder. It no longer does.
+
+Current architecture (as of the Ellie rebrand, Aug 2026):
+  - The REAL client catalog (~240 products, Maryam's actual inventory) lives in
+    Firestore. See firestore_store.py for the sync layer.
+  - data/products.json / data/categories.json here are only a local MIRROR of
+    that Firestore data, used as a cache/fallback by server.py.
+  - Running this script overwrites that mirror with 14 fake drawn-SVG demo
+    products (collars, mouse toys, etc.) and REAL SETTINGS FIELDS like
+    storeName/cliqAlias with demo placeholders ("Saint Fetch", "SAINTFETCH").
+
+If you run this without understanding that, it will look exactly like you just
+destroyed the client's catalog — because from server.py's point of view (which
+reads data/products.json as its local view), you did. The Firestore source of
+truth is untouched, but nothing in this repo will show it until someone
+re-syncs from Firestore.
+
+You almost certainly do NOT want to run this. It exists only for local
+development / testing against a small predictable dataset (e.g. driving
+test_api.py / test_e2e.cjs against a known catalog shape) on a throwaway copy
+of the data, or for bootstrapping a brand-new store that has no Firestore data
+yet. If that's not your situation, stop here.
+
+Refuses to run unless invoked with --force:
+    python3 seed.py --force
 """
-import json, os
+import json, os, sys
+
+if "--force" not in sys.argv:
+    print(__doc__)
+    print("Refusing to run without --force. Re-read the warning above first.")
+    sys.exit(1)
+
+print("--force given: proceeding to overwrite data/*.json with the 14-product demo catalog.\n")
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 UP = os.path.join(ROOT, "uploads")

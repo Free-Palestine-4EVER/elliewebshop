@@ -1,7 +1,13 @@
-# Saint Fetch — Online Pet Store 🐾
+# Ellie — Online Pet Store 🐾
 
 Direction A "Market Fresh" storefront + a Shopify-practical admin dashboard.
-Built by LOOM for client **Maryam** (Saint Fetch project, Phase One). Brand: forest green `#264132` on sage `#DCEDDA`, from her logo (`public/assets/brand/`).
+Built by LOOM for client **Maryam**. Originally white-labelled "Saint Fetch"; rebranded
+2026-08-09 to carry the client's real house brand, **Ellie أنا** (English "Ellie", Arabic
+"إيلي"), the same name printed on every product pack in the photography. Brand: forest
+green `#264132` on sage `#DCEDDA`, kept unchanged through the rebrand since the Ellie
+mark is monochrome and doesn't compete with it. Logo assets at `public/assets/brand/`
+(`ellie-mark.png`, `ellie-mark-cream.png`, `ellie-lockup.jpg`, `ellie-favicon.png`,
+`ellie-icon-512.png`); the old Saint Fetch files are still on disk, just unreferenced.
 
 ## Run it
 

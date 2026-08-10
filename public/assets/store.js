@@ -1,82 +1,23 @@
-/* Saint Fetch storefront — shared runtime: i18n, header/footer, cart, api */
+/* Ellie storefront - shared runtime: i18n, header/footer, cart, api */
 (function () {
   "use strict";
 
   // ---------- i18n ----------
-  const L = {
-    en: {
-      search_ph: "Search food, toys, litter, treats…", search: "Search",
-      saved: "♡", cart: "Cart", deals: "🔥 Deals", new_in: "New in", all: "All",
-      shop: "Shop", track: "Track order", lang: "عربي",
-      hero_cta: "Shop the deals", shop_by: "Shop by companion", best: "Today's best sellers",
-      see_all: "See all products →", featured: "Featured picks",
-      add: "Add", added: "Added to cart", out: "Out of stock",
-      sale: "Sale", bestseller: "Bestseller", new_b: "New", for_humans: "For humans",
-      subscribe_t: "Questions? We're one message away.", subscribe_d: "WhatsApp us anytime — real humans, fast answers.",
-      subscribe_cta: "WhatsApp us",
-      footer_delivery: "Delivery", footer_returns: "Returns", footer_wa: "WhatsApp", footer_ig: "Instagram",
-      results: "products", no_results: "No products match — try another search.",
-      sort_new: "Newest", sort_price_a: "Price: low to high", sort_price_d: "Price: high to low", sort_name: "Name",
-      choose: "Choose", qty: "Quantity", add_to_cart: "Add to cart", in_stock: "In stock",
-      low_stock: "Only {n} left — order soon", out_stock: "Out of stock", sku: "SKU",
-      related: "You may also like", back_shop: "← Back to shop",
-      cart_title: "Your cart", cart_empty: "Your cart is empty", cart_empty_d: "Good boys are waiting. Go find them something.",
-      go_shop: "Go shopping", summary: "Order summary", subtotal: "Subtotal", delivery: "Delivery",
-      free: "Free", total: "Total", free_note: "Free delivery over {n} JD",
-      checkout: "Checkout", your_details: "Delivery details", name: "Full name", phone: "Phone",
-      city: "City", address: "Address", note: "Note (optional)", payment: "Payment",
-      cod: "💵 Cash on delivery", cliq: "📲 CliQ transfer", place: "Place order",
-      placing: "Placing order…",
-      confirm_t: "Order placed!", confirm_d: "We got it. We'll call you to confirm, then it's on its way.",
-      confirm_keep: "Keep this number to track your order:",
-      cliq_pay: "Please send {total} JD via CliQ to alias: {alias} — we'll confirm on WhatsApp.",
-      track_t: "Track your order", track_d: "Enter your order number and the phone you ordered with.",
-      order_no: "Order number", track_btn: "Track", not_found: "We couldn't find that order — check the number and phone.",
-      st_new: "Order received", st_preparing: "Being prepared", st_delivered: "Delivered", st_cancelled: "Cancelled",
-      st_new_d: "We've got your order and we'll call to confirm.",
-      st_preparing_d: "Your goodies are being packed.",
-      st_delivered_d: "Enjoy! Tail wags all around.",
-      continue: "Continue shopping",
-    },
-    ar: {
-      search_ph: "دوّر على أكل، ألعاب، رمل، مكافآت…", search: "بحث",
-      saved: "♡", cart: "السلة", deals: "🔥 العروض", new_in: "وصل حديثاً", all: "الكل",
-      shop: "المتجر", track: "تتبّع الطلب", lang: "English",
-      hero_cta: "تسوّق العروض", shop_by: "تسوّق حسب الصديق", best: "الأكثر مبيعاً اليوم",
-      see_all: "← كل المنتجات", featured: "مختاراتنا",
-      add: "أضف", added: "انضاف عالسلة", out: "نفدت الكمية",
-      sale: "تخفيض", bestseller: "الأكثر مبيعاً", new_b: "جديد", for_humans: "للبشر",
-      subscribe_t: "عندك سؤال؟ إحنا رسالة وبس.", subscribe_d: "واتساب بأي وقت — ناس حقيقيين وردّ سريع.",
-      subscribe_cta: "راسلنا واتساب",
-      footer_delivery: "التوصيل", footer_returns: "الإرجاع", footer_wa: "واتساب", footer_ig: "انستغرام",
-      results: "منتج", no_results: "ما في نتائج — جرّب كلمة ثانية.",
-      sort_new: "الأحدث", sort_price_a: "السعر: من الأقل", sort_price_d: "السعر: من الأعلى", sort_name: "الاسم",
-      choose: "اختر", qty: "الكمية", add_to_cart: "أضف إلى السلة", in_stock: "متوفر",
-      low_stock: "باقي {n} فقط — اطلب بسرعة", out_stock: "نفدت الكمية", sku: "رمز المنتج",
-      related: "ممكن يعجبك كمان", back_shop: "→ رجوع للمتجر",
-      cart_title: "سلتك", cart_empty: "سلتك فاضية", cart_empty_d: "الأصدقاء الطيبين بستنوا شي زاكي.",
-      go_shop: "روح تسوّق", summary: "ملخص الطلب", subtotal: "المجموع", delivery: "التوصيل",
-      free: "مجاني", total: "الإجمالي", free_note: "توصيل مجاني فوق {n} دينار",
-      checkout: "إتمام الطلب", your_details: "بيانات التوصيل", name: "الاسم الكامل", phone: "رقم الهاتف",
-      city: "المدينة", address: "العنوان", note: "ملاحظة (اختياري)", payment: "الدفع",
-      cod: "💵 كاش عند التوصيل", cliq: "📲 تحويل كليك", place: "أكّد الطلب",
-      placing: "عم نأكد طلبك…",
-      confirm_t: "تم الطلب!", confirm_d: "وصلنا طلبك. رح نتصل نأكد وبعدها بطريقه إلك.",
-      confirm_keep: "احتفظ بهالرقم لتتبع طلبك:",
-      cliq_pay: "حوّل {total} دينار عبر كليك على: {alias} — ونأكد عالواتساب.",
-      track_t: "تتبّع طلبك", track_d: "أدخل رقم الطلب ورقم الهاتف يلي طلبت فيه.",
-      order_no: "رقم الطلب", track_btn: "تتبّع", not_found: "ما لقينا الطلب — تأكد من الرقمين.",
-      st_new: "استلمنا الطلب", st_preparing: "قيد التجهيز", st_delivered: "تم التوصيل", st_cancelled: "ملغي",
-      st_new_d: "وصلنا طلبك ورح نتصل نأكد.",
-      st_preparing_d: "عم نغلّف أغراضك.",
-      st_delivered_d: "بالهنا! هزّة ذيل من قلبنا.",
-      continue: "كمّل تسوق",
-    },
-  };
+  // The catalogue lives in copy.js; `COPY_OVERRIDE` is the sparse map of strings the shop owner
+  // has edited in admin, layered on top per key and per language.
+  const L = window.ELLIE_COPY || { en: {}, ar: {} };
+  let COPY_OVERRIDE = {};
+  function setCopyOverrides(map) { COPY_OVERRIDE = map && typeof map === "object" ? map : {}; }
 
   let lang = localStorage.getItem("ae_lang") || "en";
+  // Resolution order per key: the owner's override for this language, then the built-in string
+  // for this language, then English, then the key itself. An override is only honoured when it
+  // is a non-empty string, so clearing a field in admin restores the shipped wording instead of
+  // blanking the label.
   const t = (k, vars) => {
-    let s = (L[lang] && L[lang][k]) || L.en[k] || k;
+    const ov = COPY_OVERRIDE[k];
+    let s = (ov && typeof ov[lang] === "string" && ov[lang].trim()) ||
+            (L[lang] && L[lang][k]) || L.en[k] || k;
     if (vars) for (const v in vars) s = s.replace("{" + v + "}", vars[v]);
     return s;
   };
@@ -149,14 +90,21 @@
 
   async function renderChrome(active) {
     const store = await fetchStore();
+    // Must run before a single string or picture is rendered on any page.
+    setCopyOverrides((store.settings || {}).copy);
+    setMediaOverrides((store.settings || {}).media);
     const s = store.settings || {};
     const ann = isAr() && s.announcement_ar ? s.announcement_ar : (s.announcement || "");
+    // Same `_ar` twin pattern as every other setting: the shop name is a word a customer
+    // reads, so it is written in each language rather than transliterated once.
+    const storeName = isAr() ? (s.storeName_ar || s.storeName || "إيلي")
+                             : (s.storeName || "Ellie");
     const header = document.getElementById("site-header");
     if (header) {
       header.innerHTML = `
       ${ann ? `<div class="announce">${ann}</div>` : ""}
       <div class="nav">
-        <a class="logo" href="/"><img class="brandmark" src="/assets/brand/mark.png" alt="">${esc(s.storeName || "Saint Fetch")}</a>
+        <a class="logo" href="/"><img class="brandmark" src="/assets/brand/ellie-mark.png" alt="">${esc(storeName)}</a>
         <form class="search" id="nav-search" action="/shop.html">
           <input name="q" placeholder="${t("search_ph")}" value="${esc(new URLSearchParams(location.search).get("q") || "")}">
           <button type="submit">${t("search")}</button>
@@ -176,9 +124,10 @@
       let html = `<a href="/shop.html?sale=1" class="hot ${curSale ? "on" : ""}">${t("deals")}</a>`;
       html += `<a href="/shop.html" class="${active === "shop" && !curCat && !curSale ? "on" : ""}">${t("all")}</a>`;
       for (const c of store.categories) {
-        html += `<a href="/shop.html?cat=${c.id}" class="${curCat === c.id ? "on" : ""}">${esc(catName(c))}</a>`;
+        html += `<a href="/shop.html?cat=${c.id}" class="${curCat === c.id ? "on" : ""}" data-cat="${esc(c.id)}">${esc(catName(c))}</a>`;
       }
       bar.innerHTML = html;
+      buildMegaMenu(header, store);
       header.querySelector("#lang-toggle").onclick = () => {
         lang = isAr() ? "en" : "ar";
         localStorage.setItem("ae_lang", lang);
@@ -187,18 +136,289 @@
     }
     const footer = document.getElementById("site-footer");
     if (footer) {
+      // The footer is built from live data, never from a hand-written list: the Shop column is
+      // the actual categories, and every contact row is dropped unless its setting holds a
+      // value. A footer link that resolves to "#" reads as an abandoned shop, which is the
+      // exact opposite of what this block exists to do.
       const wa = (s.whatsapp || "").replace(/\D/g, "");
+      const tel = (s.phone || "").trim();
+      const year = new Date().getFullYear();
+      const cats = (store.categories || []).slice(0, 6);
+      const mark = "/assets/brand/ellie-mark-cream.png";
+      // `ltr` is forced on the value, not the row: a phone number is a left-to-right sequence
+      // even inside Arabic, and without it the leading "+" is rendered at the far END of the
+      // number, which is simply a wrong phone number on screen.
+      const row = (label, value, href, ext, ltr) => value ? `
+        <li>
+          <span class="k">${esc(label)}</span>
+          ${href
+            ? `<a href="${esc(href)}"${ltr ? ' dir="ltr"' : ""}${ext ? ' target="_blank" rel="noopener"' : ""}>${esc(value)}</a>`
+            : `<span class="v"${ltr ? ' dir="ltr"' : ""}>${esc(value)}</span>`}
+        </li>` : "";
+
       footer.innerHTML = `
-        <span>${esc(s.storeName || "Saint Fetch")} — ${isAr() ? "متجر الحيوانات الأليفة، عمّان" : "pet store, Amman"} 🐾</span>
-        <span>
-          <a href="${wa ? "https://wa.me/" + wa : "#"}" target="_blank" rel="noopener">${t("footer_wa")}</a> ·
-          <a href="${esc(s.instagram || "#")}" target="_blank" rel="noopener">${t("footer_ig")}</a> ·
-          <a href="/track.html">${t("track")}</a>
-        </span>
-        <span>${isAr() ? "عمّان · الأردن" : "Amman · Jordan · عمّان"}</span>`;
+        <span class="fveil" aria-hidden="true"></span>
+        <div class="fmain">
+          <div class="fbrand">
+            <a class="flogo" href="/"><img src="${mark}" alt=""><span>${esc(storeName)}</span></a>
+            <p class="ftag">${esc(t("f_tagline"))}</p>
+            <p class="fplace">${isAr() ? "عمّان · الأردن" : "Amman · Jordan · عمّان"}</p>
+          </div>
+
+          <nav class="fcol" aria-label="${esc(t("f_shop_h"))}">
+            <h3>${esc(t("f_shop_h"))}</h3>
+            <ul>
+              <li><a href="/shop.html">${esc(t("all"))}</a></li>
+              ${cats.map((c) => `<li><a href="/shop.html?cat=${esc(c.id)}">${esc(catName(c))}</a></li>`).join("")}
+            </ul>
+          </nav>
+
+          <nav class="fcol" aria-label="${esc(t("f_help_h"))}">
+            <h3>${esc(t("f_help_h"))}</h3>
+            <ul>
+              <li><a href="/shop.html?sale=1">${esc(t("deals_h"))}</a></li>
+              <li><a href="/cart.html">${esc(t("f_cart"))}</a></li>
+              <li><a href="/track.html">${esc(t("track"))}</a></li>
+              <li><a href="/#faq">${esc(t("f_faq"))}</a></li>
+              ${wa ? `<li><a href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(t("footer_wa"))}</a></li>` : ""}
+            </ul>
+          </nav>
+
+          <div class="fcard">
+            <h3>${esc(t("f_reach_h"))}</h3>
+            <ul class="fmeta">
+              ${row(t("f_wa_l"), wa ? "+" + wa : "", wa ? "https://wa.me/" + wa : "", true, true)}
+              ${row(t("f_phone_l"), tel, tel ? "tel:" + tel.replace(/\s/g, "") : "", false, true)}
+              ${row(t("f_hours_l"), t("f_hours"), "")}
+              ${s.instagram ? row("Instagram", "Instagram", s.instagram, true) : ""}
+            </ul>
+            ${wa ? `<a class="fcta" href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(t("subscribe_cta"))}</a>` : ""}
+          </div>
+        </div>
+
+        <div class="fbar">
+          <span>© ${year} ${esc(storeName)}. ${esc(t("f_rights"))}</span>
+          <span class="fchips">
+            <span class="fchip">${esc(t("f_cod"))}</span>
+            <span class="fchip">${esc(t("f_amman"))}</span>
+          </span>
+          <span>${esc(t("f_made"))} 🐾</span>
+        </div>`;
     }
+
+    // Floating WhatsApp button. Rendered here rather than in each page so all five pages get
+    // it, and only when a number is actually configured. The greeting bubble shows itself once
+    // per browser session so it is a greeting rather than a nag.
+    renderWhatsFloat(s);
+
     renderCartCount();
     return store;
+  }
+
+  // ---------- mega menu ----------
+  // Hovering a category opens a panel showing that shelf's own photograph, how many products
+  // are actually in it, and four real products with real prices pulled from the catalog. It is
+  // built from live data for the same reason the footer is: an invented "Popular in Dogs" list
+  // would be wrong the first time Maryam changes her stock.
+  //
+  // Desktop opens on hover with a short close delay so a diagonal mouse path to the panel does
+  // not dismiss it. Touch has no hover, so there the first tap opens and a second tap on the
+  // same category follows the link, which keeps the category page reachable.
+  function buildMegaMenu(header, store) {
+    const bar = header.querySelector("#catbar");
+    if (!bar) return;
+
+    const panel = document.createElement("div");
+    panel.className = "mega";
+    panel.id = "mega";
+    panel.hidden = true;
+    header.appendChild(panel);
+
+    const byCat = {};
+    for (const p of store.products) (byCat[p.categoryId] = byCat[p.categoryId] || []).push(p);
+
+    let openId = null, closeTimer = null;
+    const fine = window.matchMedia("(hover:hover) and (pointer:fine)").matches;
+
+    function render(cat) {
+      const list = (byCat[cat.id] || []);
+      // Show what a customer would want first: things actually in stock, discounted first.
+      const picks = list
+        .filter((p) => stockOf(p) > 0)
+        .sort((a, b) => (priceOf(b).sale != null) - (priceOf(a).sale != null))
+        .slice(0, 4);
+      panel.innerHTML = `
+        <div class="mega-in">
+          <a class="mega-hero" href="/shop.html?cat=${esc(cat.id)}">
+            ${cat.image ? `<img src="${esc(cat.image)}" alt="" loading="lazy">` : `<span class="em">${esc(cat.emoji || "🐾")}</span>`}
+            <span class="mh-b">
+              <b>${esc(catName(cat))}</b>
+              <span>${esc(String(list.length))} ${esc(t("results"))} →</span>
+            </span>
+          </a>
+          <div class="mega-picks">
+            ${picks.map((p) => {
+              const pr = priceOf(p);
+              return `<a class="mp" href="/product.html?id=${encodeURIComponent(p.id)}">
+                <span class="mp-img">${p.images && p.images[0]
+                  ? `<img src="${esc(p.images[0])}" alt="" loading="lazy">`
+                  : `<span class="em">${esc(cat.emoji || "🐾")}</span>`}</span>
+                <span class="mp-n">${esc(nameOf(p))}</span>
+                <span class="mp-p">${money(pr.now)}</span>
+              </a>`;
+            }).join("")}
+          </div>
+          <div class="mega-side">
+            <a class="ms" href="/shop.html?cat=${esc(cat.id)}">${esc(t("see_all"))}</a>
+            <a class="ms" href="/shop.html?cat=${esc(cat.id)}&sale=1">${esc(t("deals_h"))}</a>
+          </div>
+        </div>`;
+    }
+
+    function open(cat, link) {
+      clearTimeout(closeTimer);
+      if (openId !== cat.id) { render(cat); openId = cat.id; }
+      panel.hidden = false;
+      // On a phone the panel is a bottom sheet and the floating WhatsApp button sits in exactly
+      // the same corner, so it is stood down while the sheet is up.
+      document.body.classList.add("mega-open");
+      requestAnimationFrame(() => panel.classList.add("on"));
+      bar.querySelectorAll("a[data-cat]").forEach((a) => a.setAttribute("aria-expanded", String(a === link)));
+    }
+    function close() {
+      panel.classList.remove("on");
+      document.body.classList.remove("mega-open");
+      openId = null;
+      bar.querySelectorAll("a[data-cat]").forEach((a) => a.setAttribute("aria-expanded", "false"));
+      closeTimer = setTimeout(() => { panel.hidden = true; }, 180);
+    }
+    const closeSoon = () => { clearTimeout(closeTimer); closeTimer = setTimeout(close, 220); };
+
+    bar.querySelectorAll("a[data-cat]").forEach((link) => {
+      const cat = store.categories.find((c) => c.id === link.dataset.cat);
+      if (!cat) return;
+      link.setAttribute("aria-haspopup", "true");
+      link.setAttribute("aria-expanded", "false");
+      if (fine) {
+        link.addEventListener("mouseenter", () => open(cat, link));
+        link.addEventListener("mouseleave", closeSoon);
+        link.addEventListener("focus", () => open(cat, link));
+      } else {
+        link.addEventListener("click", (e) => {
+          if (openId !== cat.id) { e.preventDefault(); open(cat, link); }
+        });
+      }
+    });
+    panel.addEventListener("mouseenter", () => clearTimeout(closeTimer));
+    panel.addEventListener("mouseleave", closeSoon);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+    document.addEventListener("click", (e) => {
+      if (!panel.hidden && !panel.contains(e.target) && !e.target.closest("a[data-cat]")) close();
+    });
+  }
+
+  // ---------- empty-state artwork ----------
+  // An empty cart, a search that found nothing and the tracking form used to be a lone emoji on
+  // white, which is exactly where a shop looks abandoned. These are the same felted-wool
+  // photographs as the rest of the site. Kept in store.js rather than home-defaults.js because
+  // every page loads store.js and only the homepage loads the defaults file.
+  const ART_DEFAULTS = {
+    emptyCart: "/assets/brand/wool/empty-cart-v2.jpg",
+    noResults: "/assets/brand/wool/no-results-v2.jpg",
+    track:     "/assets/brand/wool/step-3-v2.jpg",
+    ordered:   "/assets/brand/wool/ordered-v2.jpg",
+  };
+  // Same rule as the copy: an override only counts when it holds a value, so emptying the field
+  // in admin falls back to the shipped picture rather than leaving a hole.
+  const ART = Object.assign({}, ART_DEFAULTS);
+  function setMediaOverrides(media) {
+    for (const k of Object.keys(ART_DEFAULTS)) {
+      ART[k] = (media && typeof media[k] === "string" && media[k].trim()) || ART_DEFAULTS[k];
+    }
+    // The footer and strip artwork are CSS backgrounds, and CSS cannot read settings. They are
+    // declared as var(--art-*, <shipped url>) so setting the property overrides them and NOT
+    // setting it leaves the shipped picture in place, including when the stylesheet loads first.
+    const cssVar = (name, url) => {
+      if (url && String(url).trim()) {
+        document.documentElement.style.setProperty(name, `url("${String(url).replace(/"/g, "%22")}")`);
+      } else {
+        document.documentElement.style.removeProperty(name);
+      }
+    };
+    cssVar("--art-footer-wide", media && media.footerWide);
+    cssVar("--art-footer-tall", media && media.footerTall);
+    cssVar("--art-strip", media && media.strip);
+  }
+
+  // Builds the standard empty state. `emoji` stays as the fallback: if the photograph is ever
+  // missing the error handler below removes it and this still reads as a finished component.
+  function emptyState({ art, emoji, title, sub, ctaText, ctaHref }) {
+    return `<div class="empty">
+      ${art ? `<img class="art" src="${art}" alt="" loading="lazy">` : ""}
+      <div class="e"${art ? ' hidden' : ""}>${esc(emoji || "🐾")}</div>
+      <p>${esc(title || "")}${sub ? `<br><span class="sub">${esc(sub)}</span>` : ""}</p>
+      ${ctaText ? `<a class="btn big" href="${esc(ctaHref || "/shop.html")}">${esc(ctaText)}</a>` : ""}
+    </div>`;
+  }
+
+  // ---------- broken decorative images ----------
+  // Every photograph on this page is client-editable, which means every one of them can end up
+  // pointing at a file that was renamed or deleted. A broken-image icon in the middle of a
+  // shop reads as neglect, so decorative photos remove themselves on error and the layout
+  // falls back to the emoji or plain card it was designed to work as. Capture phase, because
+  // `error` on an <img> does not bubble.
+  document.addEventListener("error", (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLImageElement)) return;
+    const step = el.closest(".step.has-img");
+    if (step) { step.classList.remove("has-img"); el.remove(); return; }
+    if (el.classList.contains("av")) { el.remove(); return; }        // review pet portrait
+    const emptyBox = el.closest(".empty");
+    if (emptyBox) { const e = emptyBox.querySelector(".e"); if (e) e.hidden = false; el.remove(); return; }
+    if (el.closest(".bundle") || el.closest(".mini") || el.closest(".cat") || el.classList.contains("ic")) {
+      const holder = el.closest(".cat");
+      if (holder) holder.classList.remove("has-img");
+      el.remove();
+    }
+  }, true);
+
+  // ---------- floating WhatsApp ----------
+  // Ellie's version of the ubiquitous green circle. The green circle is a stranger's button on
+  // every site it appears on; this one is made of the same felted wool as the rest of the shop,
+  // so it reads as part of the room. The WhatsApp glyph stays recognisable inside it, because
+  // the point is that a customer knows instantly what it does.
+  function renderWhatsFloat(s) {
+    const wa = (s.whatsapp || "").replace(/\D/g, "");
+    if (!wa || document.getElementById("wa-float")) return;
+
+    const a = document.createElement("a");
+    a.id = "wa-float";
+    a.href = "https://wa.me/" + wa;
+    a.target = "_blank";
+    a.rel = "noopener";
+    a.setAttribute("aria-label", t("wa_float"));
+    a.innerHTML = `
+      <span class="wa-bubble" role="status">${esc(t("wa_bubble"))}</span>
+      <span class="wa-pad">
+        <svg class="wa-ring" viewBox="0 0 76 76" aria-hidden="true" focusable="false">
+          <circle cx="38" cy="38" r="35.5"/>
+        </svg>
+        <svg class="wa-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+          <path d="M16 3.2A12.7 12.7 0 0 0 5 22.4L3.4 28.6l6.4-1.7A12.7 12.7 0 1 0 16 3.2zm0 2.4a10.3 10.3 0 1 1-5.3 19.2l-.4-.2-3.8 1 1-3.7-.3-.4A10.3 10.3 0 0 1 16 5.6zm-4.7 5c-.2 0-.6.1-.9.5-.3.4-1.2 1.2-1.2 2.8s1.3 3.2 1.4 3.5c.2.2 2.4 3.9 6 5.3 3 1.2 3.6 1 4.2.9.7 0 2.1-.9 2.4-1.7.3-.8.3-1.5.2-1.7l-.8-.4s-1.9-1-2.2-1.1c-.3-.1-.5-.2-.7.2l-1 1.2c-.2.2-.4.3-.7.1a8.4 8.4 0 0 1-2.5-1.5 9.4 9.4 0 0 1-1.7-2.2c-.2-.3 0-.5.1-.7l.5-.6.4-.6v-.6l-1-2.4c-.2-.6-.5-.5-.7-.5z"/>
+        </svg>
+        <span class="wa-label">${esc(t("wa_float"))}</span>
+      </span>`;
+    document.body.appendChild(a);
+
+    // Greet once per tab. sessionStorage, not localStorage: a returning customer tomorrow gets
+    // the greeting again, but scrolling between five pages today does not re-trigger it.
+    if (!sessionStorage.getItem("ae_wa_greeted")) {
+      sessionStorage.setItem("ae_wa_greeted", "1");
+      setTimeout(() => {
+        a.classList.add("greet");
+        setTimeout(() => a.classList.remove("greet"), 5200);
+      }, 2200);
+    }
   }
 
   // ---------- product card ----------
@@ -222,14 +442,19 @@
   // the photography still being shot, that is most of the catalog, and a grid of blank rectangles
   // reads as broken rather than as "photos coming". This draws something intentional instead,
   // seeded from the product's own category and paletteIndex so a given product always looks the
-  // same, and tinted inside Saint Fetch's green/sage family rather than a generic grey.
+  // same, and tinted inside Ellie's lavender/cream family rather than a generic grey.
   //
   // Mirrors the same idea in the iOS app (AnaEllie/Components/ProductArt.swift).
 
+  // Retuned to lavender and oatmeal on 2026-08-09 with the rest of the palette. This matters
+  // more than it looks: 126 of 240 products have no photograph yet, so on a busy category page
+  // these drawn tiles sit directly beside real packshots shot on #E4E3F4. Keeping the gradients
+  // inside that same lavender-to-oatmeal range is what makes a half-photographed shelf read as
+  // one deliberate set rather than two.
   const ART_BANDS = [
-    ["#E8F1E4", "#CFE3CC"], ["#EDF2E6", "#D7E6CE"], ["#E6EFE9", "#C9E0D4"],
-    ["#F1EDE3", "#E2D8C3"], ["#EAF0EC", "#CFE0D6"], ["#F0ECE4", "#DFD5C4"],
-    ["#E7EFE8", "#CBDFD0"], ["#EEF1E9", "#D9E4D0"],
+    ["#EFEDF8", "#D9D4EA"], ["#F2F0F9", "#DFDAEE"], ["#EDEBF6", "#D2CCE4"],
+    ["#F4F0E9", "#E2D8C3"], ["#EFEDF5", "#D6D0E6"], ["#F2EEE6", "#DFD5C4"],
+    ["#EEECF7", "#D5CFE8"], ["#F1EFF8", "#DCD6EC"],
   ];
 
   const ART_GLYPH = {
@@ -259,8 +484,8 @@
         '<stop offset="0%" stop-color="' + band[0] + '"/><stop offset="100%" stop-color="' + band[1] + '"/>' +
         '</linearGradient></defs>' +
         '<rect width="64" height="64" fill="url(#g' + (p.paletteIndex || 0) + ')"/>' +
-        '<path d="' + path + '" fill="' + (stroke ? "none" : "#264132") + '" ' +
-          'stroke="' + (stroke ? "#264132" : "none") + '" stroke-width="3" stroke-linecap="round" ' +
+        '<path d="' + path + '" fill="' + (stroke ? "none" : "#4A3F5C") + '" ' +
+          'stroke="' + (stroke ? "#4A3F5C" : "none") + '" stroke-width="3" stroke-linecap="round" ' +
           'opacity="0.34"/>' +
       '</svg>'
     );
@@ -301,5 +526,6 @@
   // expose
   window.AE = { t, isAr, money, priceOf, nameOf, catName, stockOf, esc, toast,
     fetchStore, renderChrome, productCard, bindQuickAdd,
-    cartGet, cartSet, cartAdd, cartCount, renderCartCount, pawSvg };
+    cartGet, cartSet, cartAdd, cartCount, renderCartCount, pawSvg, ART, emptyState,
+    setCopyOverrides, setMediaOverrides };
 })();

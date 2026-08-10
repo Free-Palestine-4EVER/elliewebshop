@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Saint Fetch — Pet Store, Amman</title>
-<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<title>Ellie - Pet Store, Amman</title>
+<link rel="icon" href="/assets/brand/ellie-favicon.png" type="image/png">
 <link rel="stylesheet" href="/assets/store.css">
 </head>
 <body>
@@ -12,17 +12,32 @@
 
 <main>
   <section class="hero" id="hero"></section>
+  <section class="trust" id="trust"></section>
   <div class="sec"><h2 id="shopby-h"></h2></div>
   <section class="cats" id="cats"></section>
+  <div class="sec" id="bundles-sec"><h2 id="bundles-h"></h2><span id="bundles-d"></span></div>
+  <section class="bundles" id="bundles"></section>
+  <div class="sec" id="deals-sec"><h2 id="deals-h"></h2><a href="/shop.html?sale=1" id="deals-all"></a></div>
+  <section class="grid" id="deals"></section>
   <div class="sec"><h2 id="feat-h"></h2><a href="/shop.html" id="feat-all"></a></div>
   <section class="grid" id="featured"></section>
+  <div class="sec"><h2 id="shelves-h"></h2></div>
+  <section class="shelves" id="shelves"></section>
   <div class="sec"><h2 id="best-h"></h2><a href="/shop.html" id="best-all"></a></div>
   <section class="grid" id="best"></section>
+  <div class="sec" id="says-sec"><h2 id="says-h"></h2><span id="says-d"></span></div>
+  <section class="says" id="says"></section>
+  <section class="how" id="how"></section>
+  <section class="deliv" id="deliv"></section>
+  <div class="sec" id="faq-sec"><h2 id="faq-h"></h2><span id="faq-more"></span></div>
+  <section class="faq" id="faq"></section>
   <div class="strip" id="strip"></div>
 </main>
 
 <footer class="site" id="site-footer"></footer>
 
+<script src="/assets/home-defaults.js"></script>
+<script src="/assets/copy.js"></script>
 <script src="/assets/store.js"></script>
 <script>
 (async () => {
@@ -30,18 +45,38 @@
   const store = await renderChrome("home");
   const s = store.settings || {};
   const hero = s.hero || {};
+  // Declared up here because the "How ordering works" block reads it well before the
+  // below-the-fold section does, and a `const` referenced above its declaration is a
+  // ReferenceError that kills the rest of the page, not a harmless undefined.
+  const D = window.ELLIE_HOME_DEFAULTS || { bundles: [], reviews: [], faq: [] };
 
   // hero
   const kicker = isAr() && hero.kicker_ar ? hero.kicker_ar : (hero.kicker || "");
   const title = isAr() && hero.title_ar ? hero.title_ar : (hero.title || "");
   const sub = isAr() && hero.sub_ar ? hero.sub_ar : (hero.sub || "");
   const cta = isAr() && hero.ctaText_ar ? hero.ctaText_ar : (hero.ctaText || t("hero_cta"));
-  const heroImg = hero.image ? `<img class="art" src="${esc(hero.image)}" alt="">` : "";
+  // Two crops of the same felted scene, not one image squashed into both shapes. The wide
+  // 21:9 leaves its left half empty for the headline; the 4:5 leaves its top half empty,
+  // because on a phone the copy sits above the animals rather than beside them. `<picture>`
+  // means the phone downloads only the phone crop.
+  // A mobile crop is what marks this as a full-bleed photographic hero rather than the small
+  // drawn prop the original design used. Both are supported on purpose: a client who uploads
+  // one plain image in the admin still gets the old, safe, small-art treatment instead of
+  // having her picture stretched across the whole card.
+  const heroImg = !hero.image ? ""
+    : hero.imageMobile
+      ? `<picture class="art photo">
+           <source media="(max-width:900px)" srcset="${esc(hero.imageMobile)}">
+           <img src="${esc(hero.image)}" alt="">
+         </picture>`
+      : `<img class="art" src="${esc(hero.image)}" alt="">`;
   const side = (hero.sideCards || []).slice(0, 2).map((c) => `
     <a class="mini" href="${esc(c.link || "/shop.html")}" style="background:${esc(c.bg || "#FFF3E3")}">
-      <div class="t" style="color:${esc(c.color || "#3a3126")}">${esc(isAr() && c.title_ar ? c.title_ar : c.title || "")}</div>
-      <div class="s" style="color:${esc(c.color || "#3a3126")}">${esc(isAr() && c.sub_ar ? c.sub_ar : c.sub || "")} →</div>
-      <span class="em">${esc(c.emoji || "🐾")}</span>
+      <div class="t" style="color:${esc(c.color || "#4A3F5C")}">${esc(isAr() && c.title_ar ? c.title_ar : c.title || "")}</div>
+      <div class="s" style="color:${esc(c.color || "#4A3F5C")}">${esc(isAr() && c.sub_ar ? c.sub_ar : c.sub || "")} →</div>
+      ${c.image
+        ? `<img class="ph" src="${esc(c.image)}" alt="" loading="lazy">`
+        : `<span class="em">${esc(c.emoji || "🐾")}</span>`}
     </a>`).join("");
   document.getElementById("hero").innerHTML = `
     <div class="promo">
@@ -55,8 +90,49 @@
 
   // categories
   document.getElementById("shopby-h").textContent = t("shop_by");
+  // A category shows its felted-wool photograph when it has one and falls back to its emoji
+  // when it does not. The fallback is not decoration: categories are client-editable, so a
+  // category Maryam adds herself tonight has no artwork and must still look deliberate.
   document.getElementById("cats").innerHTML = store.categories.map((c) => `
-    <a class="cat" href="/shop.html?cat=${c.id}"><div class="e">${esc(c.emoji)}</div><div class="n">${esc(catName(c))}</div></a>`).join("");
+    <a class="cat${c.image ? " has-img" : ""}" href="/shop.html?cat=${c.id}">
+      ${c.image
+        ? `<div class="e"><img src="${esc(c.image)}" alt="" loading="lazy"></div>`
+        : `<div class="e">${esc(c.emoji)}</div>`}
+      <div class="n">${esc(catName(c))}</div>
+    </a>`).join("");
+
+  // Trust strip. In this market the things that close a sale are delivery, cash on delivery,
+  // real stock and a phone somebody answers, not urgency. So: no countdowns, no "3 people are
+  // viewing". The delivery threshold is read from settings rather than written into the copy,
+  // because Maryam can change it in admin and the promise must not go stale.
+  const freeOver = Number(s.freeDeliveryOver ?? 25);
+  const TRUST = [
+    ["del",  "M3 7h11v8H3zM14 10h4l3 3v2h-7z M6.5 17.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z M17.5 17.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z", { n: freeOver }],
+    ["cod",  "M3 6h18v12H3z M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"],
+    ["gen",  "M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z M9 12l2 2 4-4"],
+    ["help", "M21 12a9 9 0 1 1-3.2-6.9 M12 8v4l3 2"],
+  ];
+  const TICONS = Object.assign({}, (window.ELLIE_HOME_DEFAULTS || {}).trustIcons || {}, s.trustIcons || {});
+  document.getElementById("trust").innerHTML = TRUST.map(([k, d, vars]) => `
+    <div class="ti">
+      ${TICONS[k]
+        ? `<img class="ic" src="${esc(TICONS[k])}" alt="" loading="lazy">`
+        : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`}
+      <div><b>${esc(t("trust_" + k + "_t", vars))}</b><span>${esc(t("trust_" + k + "_d"))}</span></div>
+    </div>`).join("");
+
+  // On sale. Discounting is the strongest reason to buy today, so it goes above the editorial
+  // rows. The whole section removes itself when nothing is discounted rather than rendering an
+  // empty "On sale now" heading, which would read as a broken page.
+  const onSale = store.products.filter((p) => p.salePrice != null && p.salePrice !== "" && p.salePrice !== 0);
+  const dealsSec = document.getElementById("deals-sec");
+  if (onSale.length) {
+    document.getElementById("deals-h").textContent = t("deals_h");
+    document.getElementById("deals-all").textContent = t("deals_all");
+    document.getElementById("deals").innerHTML = onSale.slice(0, 10).map((p) => productCard(p, store)).join("");
+  } else {
+    dealsSec.style.display = "none";
+  }
 
   // featured
   document.getElementById("feat-h").textContent = t("featured");
@@ -65,11 +141,151 @@
   document.getElementById("featured").innerHTML = featured.map((p) => productCard(p, store)).join("");
   if (!featured.length) { document.getElementById("feat-h").parentElement.style.display = "none"; }
 
+  // Shelf spotlights: the same categories again, but merchandised wide with a live product
+  // count instead of as small tiles. The count is the point. It tells a customer the shelf is
+  // actually stocked, which a bare category name does not.
+  document.getElementById("shelves-h").textContent = t("shelves_h");
+  const counts = {};
+  for (const p of store.products) counts[p.categoryId] = (counts[p.categoryId] || 0) + 1;
+  document.getElementById("shelves").innerHTML = store.categories
+    .filter((c) => counts[c.id])
+    .sort((a, b) => counts[b.id] - counts[a.id])
+    .slice(0, 3)
+    .map((c) => `
+      <a class="shelf" href="/shop.html?cat=${c.id}">
+        ${c.image ? `<img src="${esc(c.image)}" alt="" loading="lazy">` : `<span class="em">${esc(c.emoji)}</span>`}
+        <div class="b">
+          <h3>${esc(catName(c))}</h3>
+          <p>${esc(String(counts[c.id]))} ${esc(t("results"))} →</p>
+        </div>
+      </a>`).join("");
+
   // best sellers (rest)
   document.getElementById("best-h").textContent = t("best");
   document.getElementById("best-all").textContent = t("see_all");
   const rest = store.products.filter((p) => !p.featured).slice(0, 8);
   document.getElementById("best").innerHTML = rest.map((p) => productCard(p, store)).join("");
+
+  // Three steps, because the single biggest question a first-time customer has here is not
+  // "how much" but "what actually happens after I press the button". Saying we phone before
+  // packing is the reassuring part, so it is the middle step rather than a footnote.
+  // Each step carries a photograph of the moment it describes. The step still renders without
+  // one, because these are settings-driven like everything else on this page.
+  const STEPS = Array.isArray(s.steps) ? s.steps : (D.steps || []);
+  document.getElementById("how").innerHTML = `
+    <h2>${esc(t("how_h"))}</h2>
+    <div class="steps">
+      ${[1, 2, 3].map((i) => `
+        <div class="step${STEPS[i - 1] ? " has-img" : ""}">
+          ${STEPS[i - 1] ? `<img src="${esc(STEPS[i - 1])}" alt="" loading="lazy">` : ""}
+          <div class="sb">
+            <span class="num">${isAr() ? ["١", "٢", "٣"][i - 1] : i}</span>
+            <b>${esc(t("how" + i + "_t"))}</b>
+            <span class="d">${esc(t("how" + i + "_d"))}</span>
+          </div>
+        </div>`).join("")}
+    </div>`;
+
+  // Everything below the fold is settings-driven. `pick` is the same bilingual rule used
+  // everywhere else: take the Arabic twin when it exists and we are in Arabic, otherwise the
+  // English. The defaults below are what renders before Maryam has opened admin at all, so
+  // they have to be shippable copy rather than lorem, and every one of them is a promise the
+  // shop can actually keep.
+  const pick = (o, k) => (isAr() && o[k + "_ar"]) ? o[k + "_ar"] : (o[k] || "");
+  // An absent key means "never edited, show what ships"; a present but empty array means
+  // "she deleted these on purpose", and that must hide the section rather than resurrect the
+  // defaults on the next page load.
+  const own = (a, d) => (Array.isArray(a) ? a : d);
+
+  // Starter kits. A first-time owner does not know what to buy; this section answers that
+  // question instead of making them assemble a basket from six categories.
+  const BUNDLES = own(s.bundles, D.bundles);
+  if (!BUNDLES.length) {
+    document.getElementById("bundles-sec").style.display = "none";
+    document.getElementById("bundles").style.display = "none";
+  }
+  document.getElementById("bundles-h").textContent = t("bundles_h");
+  document.getElementById("bundles-d").textContent = t("bundles_d");
+  document.getElementById("bundles").innerHTML = BUNDLES.map((b) => `
+    <a class="bundle" href="${esc(b.link || "/shop.html")}"
+       style="background:${esc(b.bg || "#EFEBF7")};color:${esc(b.color || "#4A3F5C")}">
+      ${b.image ? `<img src="${esc(b.image)}" alt="" loading="lazy">`
+                : `<span class="em">${esc(b.emoji || "🐾")}</span>`}
+      <div class="t">${esc(pick(b, "title"))}</div>
+      <div class="d">${esc(pick(b, "desc"))}</div>
+      <div class="go">${esc(t("bundle_go"))}</div>
+    </a>`).join("");
+
+  // What customers say. Three quotes, no star-count arithmetic and no invented review totals.
+  // The section hides itself entirely rather than render an empty heading, because a shop with
+  // no reviews yet is better off showing nothing than showing a placeholder.
+  const SAYS = own(s.reviews, D.reviews);
+  const saysSec = document.getElementById("says-sec");
+  if (SAYS.length) {
+    document.getElementById("says-h").textContent = t("says_h");
+    document.getElementById("says-d").textContent = t("says_d");
+    document.getElementById("says").innerHTML = SAYS.map((r) => {
+      const nm = pick(r, "name");
+      return `
+      <figure class="say">
+        <div class="stars" aria-hidden="true">★★★★★</div>
+        <blockquote class="q">${esc(pick(r, "text"))}</blockquote>
+        <figcaption class="w">
+          ${r.pet
+            ? `<img class="av ph" src="${esc(r.pet)}" alt="" loading="lazy">`
+            : `<span class="av">${esc(nm.slice(0, 1))}</span>`}
+          <span><span class="n">${esc(nm)}</span><br><span class="p">${esc(pick(r, "where"))}</span></span>
+        </figcaption>
+      </figure>`;
+    }).join("");
+  } else {
+    saysSec.style.display = "none";
+    document.getElementById("says").style.display = "none";
+  }
+
+  // Delivery band. Every number here is read from settings rather than typed into the copy,
+  // so raising the free-delivery threshold in admin updates the promise in three places at
+  // once and none of them can go stale.
+  const fee = Number(s.deliveryFee ?? 2);
+  // The announcement bar and the trust strip both say "دينار" in Arabic, so these rows must
+  // too. Leaving the Latin "JD" here made the same price read two different ways on one page.
+  const cur = isAr() ? "دينار" : (s.currency || "JD");
+  const areasRaw = (isAr() && (s.deliveryAreas_ar || D.deliveryAreas_ar))
+    ? (s.deliveryAreas_ar || D.deliveryAreas_ar)
+    : (s.deliveryAreas || D.deliveryAreas);
+  const areas = String(areasRaw).split(",").map((x) => x.trim()).filter(Boolean);
+  const delivLede = pick(s, "deliveryNote") || pick(D, "deliveryNote");
+  document.getElementById("deliv").innerHTML = `
+    <div>
+      <h2>${esc(t("deliv_h"))}</h2>
+      <p class="lede">${esc(delivLede)}</p>
+      <div class="areas" role="list" aria-label="${esc(t("areas_h"))}">
+        ${areas.map((a) => `<span class="area" role="listitem">${esc(a)}</span>`).join("")}
+      </div>
+    </div>
+    <div class="facts">
+      <div class="fact"><b>${esc(t("fact_fee"))}</b><span>${esc(String(fee))} ${esc(cur)}</span></div>
+      <div class="fact"><b>${esc(t("fact_free"))}</b><span>${esc(String(freeOver))} ${esc(cur)}</span></div>
+      <div class="fact"><b>${esc(t("fact_when"))}</b><span>${esc(t("fact_when_v"))}</span></div>
+      <div class="fact"><b>${esc(t("fact_pay"))}</b><span>${esc(t("fact_pay_v"))}</span></div>
+    </div>`;
+
+  // FAQ. Native <details> rather than a scripted accordion: it is keyboard accessible and
+  // findable by the browser's own in-page search for free, which a div-based one is not.
+  const FAQ = own(s.faq, D.faq);
+  const faqSec = document.getElementById("faq-sec");
+  if (FAQ.length) {
+    document.getElementById("faq-h").textContent = t("faq_h");
+    document.getElementById("faq-more").textContent = t("faq_more");
+    document.getElementById("faq").innerHTML = FAQ.map((f) => `
+      <details>
+        <summary>${esc(pick(f, "q"))}</summary>
+        <div class="a">${esc(pick(f, "a"))}</div>
+      </details>`).join("");
+  } else {
+    faqSec.style.display = "none";
+    document.getElementById("faq").style.display = "none";
+  }
 
   bindQuickAdd(document.body, store);
 

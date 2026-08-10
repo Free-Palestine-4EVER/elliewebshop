@@ -1,0 +1,22 @@
+{
+  "name": "Ellie Admin",
+  "short_name": "Ellie",
+  "description": "Run the Ellie shop: orders, products, stock and the homepage.",
+  "start_url": "/admin",
+  "scope": "/admin",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3F7F1",
+  "theme_color": "#264132",
+  "lang": "en",
+  "dir": "ltr",
+  "icons": [
+    { "src": "/assets/brand/ellie-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/brand/ellie-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/assets/brand/ellie-favicon.png", "sizes": "180x180", "type": "image/png" }
+  ],
+  "shortcuts": [
+    { "name": "Orders", "short_name": "Orders", "url": "/admin#orders" },
+    { "name": "Products", "short_name": "Products", "url": "/admin#products" }
+  ]
+}

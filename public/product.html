@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Product — Saint Fetch</title>
-<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<title>Product - Ellie</title>
+<link rel="icon" href="/assets/brand/ellie-favicon.png" type="image/png">
 <link rel="stylesheet" href="/assets/store.css">
 </head>
 <body>
@@ -19,6 +19,7 @@
 
 <footer class="site" id="site-footer"></footer>
 
+<script src="/assets/copy.js"></script>
 <script src="/assets/store.js"></script>
 <script>
 (async () => {
@@ -28,8 +29,14 @@
   const id = new URLSearchParams(location.search).get("id");
   const p = store.products.find((x) => x.id === id);
   const pd = document.getElementById("pd");
-  if (!p) { pd.innerHTML = `<div class="empty" style="grid-column:1/-1"><div class="e">🙀</div><p>${t("no_results")}</p><a class="btn" href="/shop.html">${t("go_shop")}</a></div>`; return; }
-  document.title = nameOf(p) + " — Saint Fetch";
+  if (!p) {
+    pd.innerHTML = `<div style="grid-column:1/-1">${AE.emptyState({
+      art: AE.ART.noResults, emoji: "🙀",
+      title: t("no_results"), ctaText: t("go_shop"), ctaHref: "/shop.html",
+    })}</div>`;
+    return;
+  }
+  document.title = nameOf(p) + " - Ellie";
 
   const cat = store.categories.find((c) => c.id === p.categoryId);
   let selImg = 0;

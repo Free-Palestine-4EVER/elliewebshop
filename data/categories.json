@@ -4,41 +4,47 @@
     "name_en": "Dogs",
     "name_ar": "كلاب",
     "emoji": "🐶",
-    "order": 1
+    "order": 1,
+    "image": "/uploads/hf_20260809_170224_8c96a0c4-2d18-43e2-a2-342f8f37.png"
   },
   {
     "id": "c-cats",
     "name_en": "Cats",
     "name_ar": "قطط",
     "emoji": "🐱",
-    "order": 2
+    "order": 2,
+    "image": "/assets/brand/wool/felt-cat-cats-v2.jpg"
   },
   {
     "id": "c-birds",
     "name_en": "Birds",
     "name_ar": "طيور",
     "emoji": "🐦",
-    "order": 3
+    "order": 3,
+    "image": "/assets/brand/wool/felt-cat-birds-v2.jpg"
   },
   {
     "id": "c-small",
     "name_en": "Small pets",
     "name_ar": "حيوانات صغيرة",
     "emoji": "🐹",
-    "order": 4
+    "order": 4,
+    "image": "/assets/brand/wool/felt-cat-small-v2.jpg"
   },
   {
     "id": "c-care",
     "name_en": "Litter & care",
     "name_ar": "رمل وعناية",
     "emoji": "🧻",
-    "order": 5
+    "order": 5,
+    "image": "/assets/brand/wool/felt-cat-care-v2.jpg"
   },
   {
     "id": "c-human",
     "name_en": "For humans",
     "name_ar": "للبشر",
     "emoji": "🧍",
-    "order": 6
+    "order": 6,
+    "image": "/assets/brand/wool/felt-cat-human-v2.jpg"
   }
 ]

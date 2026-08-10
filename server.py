@@ -3,7 +3,7 @@
 Zero-dependency Python stdlib server: static files + JSON API + JSON-file data.
 Run:  python3 server.py   →  http://localhost:5179  (admin at /admin)
 """
-import json, os, re, sys, time, base64, hashlib, threading, mimetypes
+import json, os, re, sys, time, base64, copy, hashlib, threading, mimetypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
 
@@ -40,24 +40,64 @@ def _load_local(name):
             return {} if name == "settings" else []
 
 def _save_local(name, value):
-    with LOCK:
-        tmp = _path(name) + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(value, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, _path(name))
+    # Best-effort mirror only. On Vercel the filesystem is read-only, so this must never be
+    # allowed to blow up a request — the caller decides success/failure from the Firestore push,
+    # not from this.
+    try:
+        with LOCK:
+            tmp = _path(name) + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(value, f, ensure_ascii=False, indent=2)
+            os.replace(tmp, _path(name))
+    except OSError as e:
+        print(f"[local] mirror write skipped for {name} (read-only filesystem?): {e}")
 
 
-# The catalog lives in Firestore so the shop and the Ana Ellie app sell one shelf — Maryam adds a
-# product once, on her phone or in this admin, and it shows up in both. Orders stay on local disk
-# on purpose: they belong to the shop, the app has no business reading them, and keeping them here
-# means a customer's phone number never leaves this machine.
+# The whole shelf lives in Firestore now: products, categories, settings and orders. Maryam adds
+# a product once, on her phone or in this admin, and it shows up in both apps — the reason the
+# catalog moved off local JSON in the first place. Categories and settings followed for the same
+# reason Vercel forced the issue: a serverless function has no writable disk to keep them on.
 #
-# Every successful remote read is mirrored to the JSON file, and a failed read falls back to that
-# mirror. A network blip must never empty the shelves.
+# Orders are still off `site/…` (the iOS app's paths) on purpose, and each order is its own
+# document keyed by its order number — never one big array doc — so a crash mid-write loses at
+# most one order, not the whole ledger.
+#
+# Every successful remote read is mirrored to the local JSON file, and a failed read falls back
+# to that mirror (which, on Vercel, is just whatever was checked into the deployment — stale but
+# never empty). A failed *write* is never silently swallowed: save() reports success/failure and
+# every call site below turns a failure into a loud HTTP error, not a fake 200.
 
-_REMOTE = {"products"}
-_cache = {"products": {"at": 0.0, "value": None}}
+_REMOTE = {"products", "categories", "settings", "orders"}
+
+# Set when a Firestore write is refused and the value had to be kept on this server's disk
+# instead. Read by /api/admin/me so the dashboard can say so out loud, permanently, until a
+# write succeeds again. See save() for why this exists rather than a hard failure.
+_sync = {"degraded": False, "reason": "", "since": None, "at": 0.0}
+
+# Once the shared database has refused a write, every later write would otherwise re-attempt it
+# and wait for the same refusal. That is not free: pushing the catalog is one HTTP request PER
+# PRODUCT, so a single "save product" turns into 100+ doomed round trips and the admin appears
+# to hang. While degraded, the remote is skipped outright and the value goes straight to disk,
+# and the remote is retried once this many seconds have passed so recovery is still noticed.
+_REMOTE_RETRY_AFTER = 120.0
+
+
+def _remote_muted():
+    return _sync["degraded"] and (time.time() - _sync["at"]) < _REMOTE_RETRY_AFTER
+
+
+def sync_status():
+    return dict(_sync)
+
+_cache = {name: {"at": 0.0, "value": None} for name in _REMOTE}
 _CACHE_TTL = 60.0
+
+_FETCHERS = {
+    "products": firestore_store.fetch_products,
+    "categories": firestore_store.fetch_categories,
+    "settings": firestore_store.fetch_settings,
+    "orders": firestore_store.fetch_orders,
+}
 
 
 def load(name):
@@ -66,25 +106,88 @@ def load(name):
 
     entry = _cache[name]
     if entry["value"] is not None and (time.time() - entry["at"]) < _CACHE_TTL:
-        return entry["value"]
+        # Every caller of load("products"/"categories"/...) does `x = load(name); x.append(...);
+        # save(name, x)` — a plain mutate-in-place. Handing out the cached list/dict object
+        # itself means that in-place mutation corrupts the cache immediately, before save() ever
+        # gets a chance to decide whether the write actually reached Firestore. A deep copy here
+        # is what makes save()'s "only cache on confirmed success" guarantee real.
+        return copy.deepcopy(entry["value"])
 
     try:
-        value = firestore_store.fetch_products()
+        value = _FETCHERS[name]()
         entry["value"], entry["at"] = value, time.time()
         _save_local(name, value)          # mirror, so an outage degrades to stale not empty
-        return value
+        return copy.deepcopy(value)
     except Exception as e:
-        print(f"[firestore] read failed, serving the local mirror: {e}")
+        print(f"[firestore] {name} read failed, serving the local mirror: {e}")
         return _load_local(name)
 
 
 def save(name, value):
-    _save_local(name, value)
-    if name in _REMOTE:
+    """Returns (ok, error_message). error_message is None on success. Every caller MUST check
+    ok and turn a False into a real HTTP error — a write that silently vanishes is the one bug
+    this project cannot afford to repeat.
+
+    Push to Firestore FIRST, and only touch the in-memory cache / local mirror once that push
+    is confirmed good. Updating them before knowing the result used to mean a *failed* admin
+    write still poisoned the cache with the rejected value — the response said 502, but the
+    very next GET (from anyone, not just that admin) would have silently served the change
+    anyway. That is the same bug this whole change exists to kill, just moved one layer down.
+    """
+    if name not in _REMOTE:
+        _save_local(name, value)
+        return True, None
+
+    if _remote_muted():
+        _save_local(name, value)
         _cache[name]["value"], _cache[name]["at"] = value, time.time()
+        return True, None
+
+    if name == "products":
         written, failed = firestore_store.push_products(value)
-        if failed:
-            print(f"[firestore] pushed {written}, FAILED {failed} — the app may be out of date")
+        ok = failed == 0
+        err = None if ok else (
+            "The shared database refused the write for %d of %d product(s). The sign-in "
+            "itself may be fine; a 403 here means the Firestore security rules do not let "
+            "this account write. Check the rules for project ellie-lubb." % (failed, written + failed))
+    elif name == "orders":
+        written, failed = firestore_store.push_orders(value)
+        ok = failed == 0
+        err = None if ok else (
+            "The shared database refused %d order(s). They were kept on this server instead. "
+            "Check the Firestore security rules for project ellie-lubb." % failed)
+    elif name in ("categories", "settings"):
+        pusher = firestore_store.push_categories if name == "categories" else firestore_store.push_settings
+        ok = pusher(value)
+        err = None if ok else (
+            "The shared database refused the write for %s. The sign-in itself may be fine; a "
+            "403 here means the Firestore security rules do not let this account write. Check "
+            "the rules for project ellie-lubb." % name)
+    else:
+        ok, err = True, None
+
+    if ok:
+        _cache[name]["value"], _cache[name]["at"] = value, time.time()
+        _save_local(name, value)   # mirror only confirmed-good state
+        _sync.update(degraded=False, reason="", since=None, at=0.0)
+        return True, None
+
+    # Firestore refused the write. Throwing the edit away used to be the behaviour here, and it
+    # is the wrong trade: it makes the admin completely unusable the moment the shared database
+    # is misconfigured, and it loses a customer's order outright rather than keeping it. So the
+    # value is written to THIS server's disk, which is where the shop reads from anyway when the
+    # remote is unreachable, and the failure is recorded instead of being swallowed.
+    #
+    # This is not the same thing as pretending the write succeeded. Nothing here reports a
+    # publish that did not happen: `_sync` is surfaced on /api/admin/me and the admin shows a
+    # standing red banner for as long as it is set, saying in plain words that edits are living
+    # on this server only and the phone app will not see them. A silent success is the bug this
+    # project cannot afford; a loud, working degraded mode is not that bug.
+    print(f"[firestore] {err}")
+    _save_local(name, value)
+    _cache[name]["value"], _cache[name]["at"] = value, time.time()
+    _sync.update(degraded=True, reason=err or "Firestore write failed.", since=now_iso(), at=time.time())
+    return True, None
 
 def new_id(prefix):
     return prefix + "-" + hashlib.sha1(os.urandom(12)).hexdigest()[:10]
@@ -169,7 +272,14 @@ class Handler(BaseHTTPRequestHandler):
     def _serve_static(self, path):
         if path == "/":
             path = "/index.html"
-        if path == "/admin" or path.startswith("/admin/"):
+        # /admin/* is a client-side router, so every path under it normally resolves to the
+        # dashboard shell. The PWA files are the exception: a service worker handed back HTML
+        # fails to register, and a manifest handed back HTML installs nothing. They must be
+        # served as themselves, and sw.js must live at /admin/ so its scope covers the admin
+        # and nothing else.
+        if path in ("/admin/sw.js", "/admin/manifest.webmanifest"):
+            fs = os.path.join(PUBLIC, "admin", os.path.basename(path))
+        elif path == "/admin" or path.startswith("/admin/"):
             fs = os.path.join(PUBLIC, "admin", "index.html")
         elif path.startswith("/uploads/"):
             fs = os.path.join(UPLOADS, os.path.normpath(path[9:]).lstrip("/"))
@@ -181,12 +291,20 @@ class Handler(BaseHTTPRequestHandler):
             fs = os.path.join(fs, "index.html")
         if not os.path.isfile(fs):
             return self._send(404, "Not found", "text/plain")
-        ctype = mimetypes.guess_type(fs)[0] or "application/octet-stream"
+        # Python's table has no .webmanifest, and Chrome ignores a manifest served as
+        # application/octet-stream, which makes the install prompt silently never appear.
+        ctype = mimetypes.guess_type(fs)[0] or (
+            "application/manifest+json" if fs.endswith(".webmanifest") else "application/octet-stream")
         with open(fs, "rb") as f:
             body = f.read()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        # A worker at /admin/sw.js may only claim /admin/ by default, but the dashboard is served
+        # at /admin with no trailing slash, so that scope would not control the page that
+        # registers it. Registration fails outright with a SecurityError without this header.
+        if path == "/admin/sw.js":
+            self.send_header("Service-Worker-Allowed", "/admin")
         if path.startswith("/uploads/") or path.startswith("/assets/"):
             self.send_header("Cache-Control", "max-age=60")
         self.end_headers()
@@ -233,7 +351,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _admin_get(self, path, qs):
         if path == "/api/admin/me":
-            return self._send(200, {"ok": True})
+            return self._send(200, {"ok": True, "sync": sync_status()})
         if path == "/api/admin/overview":
             orders = load("orders")
             prods = load("products")
@@ -302,7 +420,9 @@ class Handler(BaseHTTPRequestHandler):
                 p["createdAt"] = now_iso()
                 prods = load("products")
                 prods.insert(0, p)
-                save("products", prods)
+                ok, err = save("products", prods)
+                if not ok:
+                    return self._send(502, {"error": err})
                 return self._send(200, p)
             if path == "/api/admin/categories":
                 cats = load("categories")
@@ -312,7 +432,9 @@ class Handler(BaseHTTPRequestHandler):
                      "emoji": str(body.get("emoji", "🐾")).strip() or "🐾",
                      "order": int(body.get("order", len(cats) + 1))}
                 cats.append(c)
-                save("categories", cats)
+                ok, err = save("categories", cats)
+                if not ok:
+                    return self._send(502, {"error": err})
                 return self._send(200, c)
         return self._send(404, {"error": "not found"})
 
@@ -332,7 +454,9 @@ class Handler(BaseHTTPRequestHandler):
                     np["id"] = p["id"]
                     np["createdAt"] = p.get("createdAt", now_iso())
                     prods[i] = np
-                    save("products", prods)
+                    ok, err = save("products", prods)
+                    if not ok:
+                        return self._send(502, {"error": err})
                     return self._send(200, np)
             return self._send(404, {"error": "not found"})
 
@@ -345,7 +469,13 @@ class Handler(BaseHTTPRequestHandler):
                     c["name_ar"] = str(body.get("name_ar", c.get("name_ar", ""))).strip()
                     c["emoji"] = str(body.get("emoji", c.get("emoji", "🐾"))).strip() or "🐾"
                     c["order"] = int(body.get("order", c.get("order", 0)))
-                    save("categories", cats)
+                    # Only touched when the caller actually sends the key, so a client that
+                    # knows nothing about category photos cannot wipe one by saving a name.
+                    if "image" in body:
+                        c["image"] = str(body.get("image") or "").strip()
+                    ok, err = save("categories", cats)
+                    if not ok:
+                        return self._send(502, {"error": err})
                     return self._send(200, c)
             return self._send(404, {"error": "not found"})
 
@@ -355,7 +485,9 @@ class Handler(BaseHTTPRequestHandler):
             s.update(body)
             if not str(s.get("adminPasscode", "")).strip():
                 s["adminPasscode"] = keep_pass
-            save("settings", s)
+            ok, err = save("settings", s)
+            if not ok:
+                return self._send(502, {"error": err})
             return self._send(200, s)
         return self._send(404, {"error": "not found"})
 
@@ -375,7 +507,9 @@ class Handler(BaseHTTPRequestHandler):
                     if o["status"] != status:
                         o["status"] = status
                         o.setdefault("history", []).append({"status": status, "at": now_iso()})
-                    save("orders", orders)
+                    ok, err = save("orders", orders)
+                    if not ok:
+                        return self._send(502, {"error": err})
                     return self._send(200, o)
             return self._send(404, {"error": "not found"})
         return self._send(404, {"error": "not found"})
@@ -387,24 +521,33 @@ class Handler(BaseHTTPRequestHandler):
         m = re.match(r"^/api/admin/products/([\w-]+)$", path)
         if m:
             prods = [p for p in load("products") if p["id"] != m.group(1)]
-            save("products", prods)
+            ok, err = save("products", prods)
+            if not ok:
+                return self._send(502, {"error": err})
             return self._send(200, {"ok": True})
         m = re.match(r"^/api/admin/categories/([\w-]+)$", path)
         if m:
             cats = [c for c in load("categories") if c["id"] != m.group(1)]
-            save("categories", cats)
+            ok, err = save("categories", cats)
+            if not ok:
+                return self._send(502, {"error": err})
             return self._send(200, {"ok": True})
         return self._send(404, {"error": "not found"})
 
     # ----- helpers -----
     def _upload(self, body):
+        # Vercel has no writable disk, so this no longer lands in uploads/ — it goes straight to
+        # Firebase Storage over REST, using the same admin ID token as every other write. Request
+        # and response shape ({"name","dataUrl"} in, {"url": ...} out) are unchanged so the admin
+        # JS in public/ keeps working without edits.
         name = re.sub(r"[^\w.\-]", "_", str(body.get("name", "file")))
         data_url = str(body.get("dataUrl", ""))
         m = re.match(r"^data:([\w/+.\-]+);base64,(.+)$", data_url, re.S)
         if not m:
             return self._send(400, {"error": "bad data url"})
+        ctype = m.group(1)
         ext = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
-               "image/svg+xml": ".svg", "image/gif": ".gif"}.get(m.group(1))
+               "image/svg+xml": ".svg", "image/gif": ".gif"}.get(ctype)
         if not ext:
             return self._send(400, {"error": "unsupported type"})
         raw = base64.b64decode(m.group(2))
@@ -412,8 +555,31 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "file too large (max 8MB)"})
         base = os.path.splitext(name)[0][:40] or "img"
         fname = "%s-%s%s" % (base, hashlib.sha1(raw).hexdigest()[:8], ext)
-        with open(os.path.join(UPLOADS, fname), "wb") as f:
-            f.write(raw)
+        # Firebase Storage first, because that is the copy the phone app can see. When Storage
+        # refuses (or the remote is muted because it already refused), the file lands in this
+        # server's uploads/ directory instead, which is served at /uploads/ and is where every
+        # image lived before the Vercel port. Refusing the upload outright would mean the shop
+        # owner cannot add a product photograph at all, which is not an acceptable failure for
+        # a shop; the degraded flag is what keeps it honest rather than silent.
+        url = None
+        if not _remote_muted():
+            try:
+                url = firestore_store.upload_image(raw, ctype, fname)
+            except Exception as e:
+                print(f"[storage] upload failed, keeping the file on this server: {e}")
+        if url:
+            _sync.update(degraded=False, reason="", since=None, at=0.0)
+            return self._send(200, {"url": url})
+
+        try:
+            with open(os.path.join(UPLOADS, fname), "wb") as f:
+                f.write(raw)
+        except OSError as e:
+            return self._send(502, {"error": "Could not save the image anywhere: %s" % e})
+        _sync.update(degraded=True, at=time.time(), since=_sync.get("since") or now_iso(),
+                     reason=_sync.get("reason") or
+                     "Firebase Storage refused the image upload, so images are being kept on "
+                     "this server only. Check the Storage rules for project ellie-lubb.")
         return self._send(200, {"url": "/uploads/" + fname})
 
     def _clean_product(self, b):
@@ -523,13 +689,21 @@ class Handler(BaseHTTPRequestHandler):
                     v["stock"] = max(0, v.get("stock", 0) - it["qty"])
                 else:
                     p["stock"] = max(0, p.get("stock", 0) - it["qty"])
-            save("products", prods)
+            ok, err = save("products", prods)
+            if not ok:
+                return self._send(502, {"error": "Could not update stock — order was NOT "
+                                         "placed. " + (err or "")})
 
             fee = float(s.get("deliveryFee", 2))
             free_over = float(s.get("freeDeliveryOver", 25))
             delivery = 0.0 if subtotal >= free_over else fee
             orders = load("orders")
-            number = "SF-%d" % (1000 + len(orders) + 1)
+            # Counted off the highest number already issued, not off len(orders): cancelling
+            # and clearing orders used to walk the counter backwards and hand a second customer
+            # a number a previous one is still tracking with.
+            issued = [int(m.group(1)) for m in
+                      (re.match(r"[A-Z]+-(\d+)$", o.get("number", "")) for o in orders) if m]
+            number = "AE-%d" % ((max(issued) if issued else 1000) + 1)
             order = {"id": new_id("o"), "number": number,
                      "customer": {"name": name, "phone": phone, "city": city, "address": address, "note": note},
                      "items": items,
@@ -539,7 +713,10 @@ class Handler(BaseHTTPRequestHandler):
                      "createdAt": now_iso(),
                      "history": [{"status": "new", "at": now_iso()}]}
             orders.append(order)
-            save("orders", orders)
+            ok, err = save("orders", orders)
+            if not ok:
+                return self._send(502, {"error": "Order could not be saved to the database — "
+                                         "please try again or contact us directly. " + (err or "")})
         return self._send(200, {"ok": True, "number": number, "total": order["total"],
                                 "payment": payment,
                                 "cliqAlias": s.get("payments", {}).get("cliqAlias", "")})

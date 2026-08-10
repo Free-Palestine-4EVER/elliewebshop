@@ -30,18 +30,30 @@ JSON file, and a failed read falls back to that mirror. The shop stays open.
 
 import json
 import os
+import re
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 PROJECT = "ellie-lubb"
 API_KEY = "AIzaSyBoBlubhhPh7MPFa8MKxtsvZSQKXFQLomQ"   # public client config, not a secret
 BASE = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents"
+BUCKET = "ellie-lubb.firebasestorage.app"
+STORAGE_BASE = f"https://firebasestorage.googleapis.com/v0/b/{BUCKET}/o"
 
 # Collections the app and the shop share. Anything not listed here stays on local disk.
 SHARED = {"products", "categories", "settings"}
+
+# `site/content`, `site/collections` and `site/banners` are the iOS app's documents — writing
+# there from the shop would clobber it. The store gets its own doc names under the same `site/`
+# collection: `site/storeSettings` (one doc) and `site/storeCategories` (one doc, `{"list": [...]}`).
+# Orders are NOT under `site/` at all — they are their own top-level collection, one document per
+# order, keyed by the order's human-facing number (`orders/AE-1001`), never one array document.
+STORE_SETTINGS_DOC = "storeSettings"
+STORE_CATEGORIES_DOC = "storeCategories"
 
 _lock = threading.Lock()
 _token = {"id": None, "refresh": None, "expires": 0.0}
@@ -147,12 +159,73 @@ def _doc_to_dict(doc):
 # round-trips 15.000 as 14.999999999999998, and that eventually prints on a receipt), while this
 # store works in plain numbers. Convert at the boundary, nowhere else.
 
-CATEGORY_TO_ID = {
-    "food": "c-dogs", "treats": "c-dogs", "toys": "c-cats", "accessories": "c-dogs",
-    "grooming": "c-litter", "health": "c-litter", "litter": "c-litter",
-    "birdSupplies": "c-birds", "apparel": "c-humans", "drinkware": "c-humans",
-    "bags": "c-humans", "digitalGoods": "c-humans",
-}
+# The two sides slice the shelf differently and both slices are correct for their own job.
+# Firestore's `category` is the MERCHANDISING category the iOS app uses (12 of them: food,
+# treats, litter, …). The storefront's nav is by COMPANION (`categoryId`: dogs, cats, birds,
+# small pets, litter & care, for humans), because that is how a customer shops. So the id is
+# derived here, per product, rather than stored.
+#
+# It used to be a flat category→id table, which was wrong twice over: it emitted two ids that
+# do not exist in `data/categories.json` (`c-litter` for `c-care`, `c-humans` for `c-human`),
+# so 140 products fell out of every category filter and "Litter & care" rendered as an empty
+# shelf; and it filed whole categories under one animal, so cat food sat under "Dogs" and dog
+# toys under "Cats". Both were visible to a customer.
+
+# The care aisle is by purpose, not by animal: a shampoo belongs with the litter and the
+# flea treatment, not under whichever pet it happens to suit.
+CARE_CATEGORIES = {"grooming", "health", "litter"}
+
+# Ordered longest-first per bucket so "small-pet" is tested before a bare "pet" ever could be.
+# Matched as whole words against tags + name + description.
+PET_WORDS = [
+    ("c-cats", ("kitten", "kittens", "cat", "cats", "feline")),
+    ("c-dogs", ("puppy", "puppies", "dog", "dogs", "canine")),
+    ("c-birds", ("cockatiel", "budgie", "canary", "parrot", "parakeet", "finch", "aviary",
+                 "cage-treat", "perch", "birdcage", "bird", "birds", "seed")),
+    ("c-small", ("small-pet", "guinea", "hamster", "rabbit", "gerbil", "ferret", "turtle",
+                 "tortoise", "bloodworms", "aquarium", "aquatic", "shrimp", "fish")),
+]
+
+
+def category_id_for(d):
+    """Which companion aisle a Firestore catalog document belongs in.
+
+    `audience` and `category` are authoritative where they apply. Only the four genuinely
+    mixed categories (food, treats, toys, accessories) need the text sniff, because those
+    are the ones stocked for every animal. `petTypes` would be the right signal and the
+    schema has the field, but it is empty on all 240 documents today, so tags and copy are
+    what there is. Unrecognised falls to dogs: the largest aisle, and a wrong aisle is a
+    merchandising annoyance rather than the silent disappearance the old map caused.
+    """
+    if d.get("audience") == "human":
+        return "c-human"
+    category = d.get("category", "")
+    if category in CARE_CATEGORIES:
+        return "c-care"
+    if category == "birdSupplies":
+        return "c-birds"
+
+    haystack = " ".join([
+        " ".join(d.get("tags") or []),
+        d.get("nameEN", ""),
+        d.get("descEN", ""),
+    ]).lower()
+    scores = {}
+    for bucket, words in PET_WORDS:
+        hits = sum(len(re.findall(r"(?<![a-z])" + re.escape(w) + r"(?![a-z])", haystack))
+                   for w in words)
+        if hits:
+            scores[bucket] = hits
+    if not scores:
+        return "c-dogs"
+    # Ties break by PET_WORDS order, which is deliberate: cats and dogs before the
+    # long-tail buckets, so a single stray "seed" in a cat-food description cannot
+    # outrank the word "cat" appearing just as often.
+    best = max(scores.values())
+    for bucket, _ in PET_WORDS:
+        if scores.get(bucket) == best:
+            return bucket
+    return "c-dogs"
 
 
 def _price_from_string(s):
@@ -181,7 +254,7 @@ def catalog_to_store(d):
         "desc_en": d.get("descEN", ""),
         "desc_ar": d.get("descAR", ""),
         "brand": d.get("brand", ""),
-        "categoryId": CATEGORY_TO_ID.get(d.get("category", ""), "c-dogs"),
+        "categoryId": category_id_for(d),
         "category": d.get("category", ""),
         "price": _price_from_string(d.get("priceJD")),
         "salePrice": _price_from_string(d["discountPriceJD"]) if d.get("discountPriceJD") else None,
@@ -226,7 +299,10 @@ def store_to_catalog(p):
         "designName": "",
         "brand": p.get("brand", ""),
         "category": p.get("category") or "accessories",
-        "audience": "human" if p.get("categoryId") == "c-humans" else "pet",
+        # `c-human` is the id in data/categories.json. This read "c-humans" until 2026-08-09,
+        # which matched nothing, so every product saved from the admin was written back to
+        # Firestore as audience "pet" regardless of which aisle it was in.
+        "audience": "human" if p.get("categoryId") == "c-human" else "pet",
         "productType": "variable" if p.get("variants") else "simple",
         "priceJD": _price_to_string(p.get("price")),
         "discountPriceJD": _price_to_string(p["salePrice"]) if p.get("salePrice") else None,
@@ -294,6 +370,34 @@ def fetch_site_doc(name):
         return _doc_to_dict(json.loads(r.read().decode()))
 
 
+def fetch_settings():
+    """The store's own settings doc — `site/storeSettings`. Never `site/content` (the app's)."""
+    return fetch_site_doc(STORE_SETTINGS_DOC)
+
+
+def fetch_categories():
+    """The store's own category order — `site/storeCategories`, field `list`."""
+    doc = fetch_site_doc(STORE_CATEGORIES_DOC)
+    return doc.get("list") or []
+
+
+def fetch_orders():
+    """Every order, one Firestore document each under the top-level `orders` collection."""
+    out, page = [], None
+    while True:
+        url = f"{BASE}/orders?pageSize=300"
+        if page:
+            url += "&pageToken=" + urllib.parse.quote(page)
+        with urllib.request.urlopen(url, timeout=20) as r:
+            payload = json.loads(r.read().decode())
+        for doc in payload.get("documents", []):
+            out.append(_doc_to_dict(doc))
+        page = payload.get("nextPageToken")
+        if not page:
+            break
+    return out
+
+
 # ── writes ───────────────────────────────────────────────────────────────────────────────────
 
 def push_products(products):
@@ -316,6 +420,17 @@ def push_products(products):
         except urllib.error.HTTPError as e:
             print(f"[firestore] {sku}: {e.code} {e.read().decode()[:160]}")
             bad += 1
+            # A 401/403 is a statement about the account, not about this document, so every
+            # remaining product would fail the same way. Attempting all of them anyway meant
+            # one "save product" click sat through 240 doomed HTTPS round trips before the
+            # admin heard back. Stop at the first one and report the whole set as failed, which
+            # is what the caller then reports and what the degraded-write path handles.
+            if e.code in (401, 403):
+                remaining = len(products) - (ok + bad)
+                if remaining > 0:
+                    print(f"[firestore] not attempting the remaining {remaining} product(s): "
+                          f"{e.code} is an account-level refusal, not a per-document one")
+                return ok, bad + remaining
     return ok, bad
 
 
@@ -333,6 +448,131 @@ def push_site_doc(name, data):
         return False
 
 
+def push_settings(data):
+    return push_site_doc(STORE_SETTINGS_DOC, data)
+
+
+def push_categories(cats):
+    return push_site_doc(STORE_CATEGORIES_DOC, {"list": cats})
+
+
+def push_order(order, token=None):
+    """Write one order as its own document, keyed by order number — never a big array doc."""
+    tok = token or _id_token()
+    if not tok:
+        return False
+    doc_id = str(order.get("number") or order.get("id") or "")
+    if not doc_id:
+        return False
+    mask = "&".join("updateMask.fieldPaths=" + k for k in order)
+    try:
+        _post(f"{BASE}/orders/{urllib.parse.quote(doc_id, safe='')}?{mask}",
+              {"fields": {k: _to_value(v) for k, v in order.items()}}, tok, method="PATCH")
+        return True
+    except urllib.error.HTTPError as e:
+        print(f"[firestore] order {doc_id}: {e.code} {e.read().decode()[:160]}")
+        return False
+
+
+def push_orders(orders):
+    """Upsert every order. Returns (written, failed) — mirrors push_products' contract."""
+    token = _id_token()
+    if not token:
+        return 0, len(orders)
+    ok = bad = 0
+    for o in orders:
+        if push_order(o, token):
+            ok += 1
+        else:
+            bad += 1
+    return ok, bad
+
+
+def writable_status():
+    """(ok, reason). Reason is a sentence a human can act on, empty when ok.
+
+    Holding a token is NOT the same as being allowed to write, and treating it as such wasted
+    real time on 2026-08-09: sign-in succeeded, this reported writable, and every single write
+    then came back 403. `firestore.rules` grants catalog and site writes only to a signed-in
+    user that has an `admins/{uid}` document with `enabled == true`, so that is what gets
+    checked. The admins collection is deliberately writable by nobody from a client, so a
+    missing document can only be fixed in the Firebase console, and the message says so.
+    """
+    email, password = _credentials()
+    if not (email and password):
+        return False, ("No Firebase credentials. Put owner@ellieana.com's password in "
+                       "firebase-account.json, or set SF_FIREBASE_EMAIL / SF_FIREBASE_PASSWORD.")
+    try:
+        r = _post(
+            f"https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={API_KEY}",
+            {"email": email, "password": password, "returnSecureToken": True})
+    except Exception as e:  # noqa: BLE001 - the reason is for a human, not for control flow
+        return False, f"Sign-in failed for {email}: {e}"
+
+    uid, token = r["localId"], r["idToken"]
+    try:
+        req = urllib.request.Request(f"{BASE}/admins/{uid}")
+        req.add_header("Authorization", "Bearer " + token)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            doc = _doc_to_dict(json.loads(resp.read().decode()))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False, (
+                f"{email} signed in (uid {uid}) but has no admins/{uid} document, so Firestore "
+                f"denies every write. Create the document admins/{uid} with a boolean field "
+                f"`enabled` set to true in the Firebase console. This usually means the user was "
+                f"deleted and re-created: a new account gets a new uid and does not inherit the "
+                f"old one's admin record.")
+        return False, f"Could not read admins/{uid}: {e.code}"
+
+    if doc.get("enabled") is not True:
+        return False, f"admins/{uid} exists but `enabled` is not true, so writes are denied."
+    return True, ""
+
+
 def is_writable():
     """Whether the admin dashboard can publish. Shown in the UI so a failure is never silent."""
-    return _id_token() is not None
+    return writable_status()[0]
+
+
+# ── Firebase Storage (uploads) ──────────────────────────────────────────────────────────────
+#
+# Vercel has no writable disk, so images can no longer land in uploads/. They go to the
+# `ellie-lubb.firebasestorage.app` bucket instead, over the plain REST upload API using the same
+# ID token as everything else — no firebase-admin, no google-cloud-storage, just urllib.
+#
+# A raw upload has no public download URL by default (Storage's default rules require auth). So
+# this mints a `firebaseStorageDownloadTokens` value and PATCHes it onto the object's metadata —
+# the same mechanism the Firebase JS SDK's getDownloadURL() relies on — which makes
+# `...?alt=media&token=...` work for any visitor, signed in or not, regardless of the bucket's
+# security rules. Two REST calls (upload, then set the token) rather than one multipart request:
+# simpler to get right with nothing but urllib.
+
+def upload_image(raw_bytes, content_type, filename):
+    """Uploads bytes to Storage under uploads/<filename>. Returns the public download URL.
+    Raises on any failure — callers must not swallow this into a fake success."""
+    token = _id_token()
+    if not token:
+        raise RuntimeError("not signed in — set SF_FIREBASE_EMAIL / SF_FIREBASE_PASSWORD")
+
+    object_path = f"uploads/{filename}"
+    encoded = urllib.parse.quote(object_path, safe="")
+
+    up_req = urllib.request.Request(
+        f"{STORAGE_BASE}?uploadType=media&name={encoded}", data=raw_bytes, method="POST")
+    up_req.add_header("Content-Type", content_type)
+    up_req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(up_req, timeout=30) as r:
+        r.read()
+
+    dl_token = str(uuid.uuid4())
+    meta_req = urllib.request.Request(
+        f"{STORAGE_BASE}/{encoded}",
+        data=json.dumps({"metadata": {"firebaseStorageDownloadTokens": dl_token}}).encode(),
+        method="PATCH")
+    meta_req.add_header("Content-Type", "application/json")
+    meta_req.add_header("Authorization", "Bearer " + token)
+    with urllib.request.urlopen(meta_req, timeout=15) as r:
+        r.read()
+
+    return f"{STORAGE_BASE}/{encoded}?alt=media&token={dl_token}"

@@ -1,30 +1,31 @@
 {
-  "storeName": "Saint Fetch",
-  "announcement": "🚚 Free delivery in Amman over 25 JD · Cash on delivery & CliQ · Same-day before 2 PM",
-  "announcement_ar": "🚚 توصيل مجاني بعمّان فوق ٢٥ دينار · كاش عند التوصيل وكليك · بنفس اليوم قبل ٢ الظهر",
+  "storeName": "Ellie",
+  "announcement": "🚚 Free delivery in Amman over 25 JD · Cash on delivery · Same-day before 2 PM",
+  "announcement_ar": "🚚 توصيل مجاني بعمّان فوق ٢٥ دينار · كاش عند التوصيل · بنفس اليوم قبل ٢ الظهر",
   "phone": "07 9000 0000",
   "whatsapp": "962790000000",
-  "instagram": "https://instagram.com/saintfetch",
+  "instagram": "",
   "currency": "JD",
   "deliveryFee": 2,
   "freeDeliveryOver": 25,
   "payments": {
     "cod": true,
-    "cliq": true,
-    "cliqAlias": "SAINTFETCH"
+    "cliq": false,
+    "cliqAlias": ""
   },
-  "adminPasscode": "maryam",
+  "adminPasscode": "AnnaEllie",
   "hero": {
     "kicker": "This week only",
     "kicker_ar": "هالأسبوع بس",
     "title": "Stock up.\nTails up.",
     "title_ar": "خزّن الأكل.\nوخلّي الذيل مبسوط.",
-    "sub": "Up to 30% off food & litter bundles — the boring stuff, cheaper, delivered before dinner.",
-    "sub_ar": "لغاية ٣٠٪ خصم على الأكل والرمل — الأغراض المملة، أرخص، وبتوصل قبل العشا.",
+    "sub": "Up to 30% off food and litter bundles. The boring stuff, cheaper, delivered before dinner.",
+    "sub_ar": "لغاية ٣٠٪ خصم على الأكل والرمل. الأغراض المملة، أرخص، وبتوصل قبل العشا.",
     "ctaText": "Shop the deals",
     "ctaText_ar": "تسوّق العروض",
     "ctaLink": "/shop.html?sale=1",
-    "image": "/uploads/hero-bag.svg",
+    "image": "/assets/brand/wool/felt-hero-wide-v2.jpg",
+    "imageMobile": "/assets/brand/wool/felt-hero-tall-v2.jpg",
     "sideCards": [
       {
         "title": "New kitten? Starter kit −20%",
@@ -32,26 +33,142 @@
         "sub": "Litter box, food, first toys",
         "sub_ar": "صندوق رمل، أكل، وأول ألعاب",
         "emoji": "🐱",
-        "bg": "#F3EBDD",
-        "color": "#5f5744",
-        "link": "/shop.html?cat=c-cats"
+        "bg": "#f2eee6",
+        "color": "#5B5140",
+        "link": "/shop.html?cat=c-cats",
+        "image": "/assets/brand/wool/felt-side-kitten-v2.jpg"
       },
       {
-        "title": "Match your dog — human hoodies",
+        "title": "Match your dog. Human hoodies",
         "title_ar": "لبّس حالك متل كلبك",
         "sub": "The twinning line",
         "sub_ar": "تشكيلة التوأمة",
         "emoji": "🧍",
-        "bg": "#E4F0E1",
-        "color": "#3f5a4a",
-        "link": "/shop.html?cat=c-human"
+        "bg": "#eae7f5",
+        "color": "#4A3F5C",
+        "link": "/shop.html?cat=c-human",
+        "image": "/assets/brand/wool/felt-side-hoodie-v2.jpg"
       }
     ]
   },
   "saleStrip": {
     "title": "Questions? We're one message away.",
     "title_ar": "عندك سؤال؟ إحنا رسالة وبس.",
-    "desc": "WhatsApp us anytime — real humans, fast answers, honest advice.",
-    "desc_ar": "واتساب بأي وقت — ناس حقيقيين وردّ سريع ونصيحة صادقة."
+    "desc": "WhatsApp us anytime. Real humans, fast answers, honest advice.",
+    "desc_ar": "واتساب بأي وقت. ناس حقيقيين وردّ سريع ونصيحة صادقة."
+  },
+  "storeName_ar": "إيلي",
+  "bundles": [
+    {
+      "title": "New puppy box",
+      "title_ar": "بوكس الجرو الجديد",
+      "desc": "Food, bowl, collar and the first toys. One order and week one is sorted.",
+      "desc_ar": "أكل وجاط وطوق وأول ألعاب. طلبية وحدة وأول أسبوع مرتّب.",
+      "emoji": "🐶",
+      "bg": "#efebf7",
+      "color": "#4A3F5C",
+      "link": "/shop.html?cat=c-dogs",
+      "image": "/assets/brand/wool/felt-kit-puppy-v2.jpg"
+    },
+    {
+      "title": "New kitten box",
+      "title_ar": "بوكس القطة الجديدة",
+      "desc": "Litter box, litter, food, and a toy she will actually use.",
+      "desc_ar": "صندوق رمل ورمل وأكل ولعبة رح تلعب فيها فعلاً.",
+      "emoji": "🐱",
+      "bg": "#f3efe6",
+      "color": "#5B5140",
+      "link": "/shop.html?cat=c-cats",
+      "image": "/assets/brand/wool/felt-kit-kitten-v2.jpg"
+    },
+    {
+      "title": "Monthly refill",
+      "title_ar": "طلبية الشهر",
+      "desc": "Food and litter on repeat. Order once, we call you next month.",
+      "desc_ar": "أكل ورمل كل شهر. اطلب مرة، ومنتصل فيك الشهر الجاي.",
+      "emoji": "🧻",
+      "bg": "#e9edf3",
+      "color": "#3F4B5C",
+      "link": "/shop.html?cat=c-care",
+      "image": "/assets/brand/wool/felt-kit-refill-v2.jpg"
+    }
+  ],
+  "reviews": [
+    {
+      "text": "Ordered at noon and the food was at my door before six. The driver waited while I found change.",
+      "text_ar": "طلبت الظهر ووصلني الأكل قبل الستة. والسواق استنى لحتى لقيت الفراطة.",
+      "name": "Rand",
+      "name_ar": "رند",
+      "where": "Sweifieh",
+      "where_ar": "الصويفية",
+      "pet": "/assets/brand/wool/say-pet-1-v2.jpg"
+    },
+    {
+      "text": "They called before packing to say the litter I picked was finished, and suggested a better one. I did not have to chase anyone.",
+      "text_ar": "اتصلوا قبل ما يجهزوا ليخبروني إنو الرمل يلي اخترته خلص، واقترحوا أحسن منه. ما اضطريت الحق حدا.",
+      "name": "Omar",
+      "name_ar": "عمر",
+      "where": "Khalda",
+      "where_ar": "خلدا",
+      "pet": "/assets/brand/wool/say-pet-2-v2.jpg"
+    },
+    {
+      "text": "Same price as the shop near me, except I do not have to carry a 15 kilo bag up three floors.",
+      "text_ar": "نفس سعر المحل يلي جنبي، بس ما بضطر أشيل كيس ١٥ كيلو ٣ طوابق.",
+      "name": "Dana",
+      "name_ar": "دانا",
+      "where": "Jabal Amman",
+      "where_ar": "جبل عمّان",
+      "pet": "/assets/brand/wool/say-pet-3-v2.jpg"
+    }
+  ],
+  "faq": [
+    {
+      "q": "Do you deliver outside Amman?",
+      "q_ar": "بتوصلوا خارج عمّان؟",
+      "a": "Right now we deliver inside Amman only. If you are just outside it, send us a WhatsApp and we will tell you honestly whether we can reach you.",
+      "a_ar": "هلق منوصّل جوا عمّان بس. إذا كنت قريب من الحدود، راسلنا واتساب ومنحكيلك بصراحة إذا فينا نوصلك."
+    },
+    {
+      "q": "When do I pay?",
+      "q_ar": "إيمتى بدفع؟",
+      "a": "When the order reaches your door, in cash. Nothing is taken before that.",
+      "a_ar": "لما توصلك الطلبية عالباب، كاش. ما مناخد إشي قبل هيك."
+    },
+    {
+      "q": "What if my pet does not like the food?",
+      "q_ar": "إذا ما عجب الأكل حيواني؟",
+      "a": "Call us. If the bag is unopened we take it back within 7 days. If it is already open we will still talk to you, because guessing is part of owning a pet.",
+      "a_ar": "اتصل فينا. إذا الكيس مسكّر منرجّعه خلال ٧ أيام. وإذا مفتوح كمان منحكي معك، لأن التجريب جزء من تربية الحيوان."
+    },
+    {
+      "q": "Are the products original?",
+      "q_ar": "المنتجات أصلية؟",
+      "a": "Yes. We buy from the same suppliers the clinics use, and we store food away from heat and sun.",
+      "a_ar": "إي. منشتري من نفس الموردين يلي بتشتري منهم العيادات، ومنخزّن الأكل بعيد عن الشمس والحر."
+    },
+    {
+      "q": "Can I change my order after placing it?",
+      "q_ar": "بقدر أعدّل الطلب بعد ما أأكده؟",
+      "a": "Yes, until we pack it. We call you before packing anyway, so tell us then.",
+      "a_ar": "إي، لحد ما نجهّزها. بأي حال منتصل فيك قبل ما نغلّف، احكيلنا وقتها."
+    }
+  ],
+  "deliveryNote": "We deliver across Amman ourselves, so if something is wrong you are talking to the same people who packed it.",
+  "deliveryNote_ar": "منوصّل بعمّان بأنفسنا، فإذا صار في إشي غلط بتحكي مع نفس الناس يلي غلّفوا طلبيتك.",
+  "deliveryAreas": "Sweifieh, Khalda, Abdoun, Jabal Amman, Deir Ghbar, Tla' Al Ali, Shmeisani, Dabouq, Um Uthaina, Marj Al Hamam",
+  "deliveryAreas_ar": "الصويفية، خلدا، عبدون، جبل عمّان، دير غبار، تلاع العلي، الشميساني، دابوق، أم أذينة، مرج الحمام",
+  "copy": {},
+  "media": {},
+  "steps": [
+    "/assets/brand/wool/step-1-v2.jpg",
+    "/assets/brand/wool/step-2-v2.jpg",
+    "/assets/brand/wool/step-3-v2.jpg"
+  ],
+  "trustIcons": {
+    "del": "/assets/brand/wool/icon-del-v2.jpg",
+    "cod": "/assets/brand/wool/icon-cod-v2.jpg",
+    "gen": "/assets/brand/wool/icon-gen-v2.jpg",
+    "help": "/assets/brand/wool/icon-help-v2.jpg"
   }
 }

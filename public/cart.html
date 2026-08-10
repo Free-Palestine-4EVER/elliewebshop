@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Cart — Saint Fetch</title>
-<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<title>Cart - Ellie</title>
+<link rel="icon" href="/assets/brand/ellie-favicon.png" type="image/png">
 <link rel="stylesheet" href="/assets/store.css">
 </head>
 <body>
@@ -20,6 +20,7 @@
 
 <footer class="site" id="site-footer"></footer>
 
+<script src="/assets/copy.js"></script>
 <script src="/assets/store.js"></script>
 <script>
 (async () => {
@@ -54,9 +55,11 @@
     const ls = lines();
     const grid = document.getElementById("cartgrid");
     if (!ls.length) {
-      grid.innerHTML = `<div class="cartbox" style="grid-column:1/-1"><div class="empty">
-        <div class="e">🛒</div><p>${t("cart_empty")}<br><span style="font-weight:500">${t("cart_empty_d")}</span></p>
-        <a class="btn big" href="/shop.html">${t("go_shop")}</a></div></div>`;
+      grid.innerHTML = `<div class="cartbox" style="grid-column:1/-1">${AE.emptyState({
+        art: AE.ART.emptyCart, emoji: "🛒",
+        title: t("cart_empty"), sub: t("cart_empty_d"),
+        ctaText: t("go_shop"), ctaHref: "/shop.html",
+      })}</div>`;
       return;
     }
     const subtotal = ls.reduce((sum, l) => sum + l.price * l.it.qty, 0);
@@ -168,7 +171,11 @@
     cv.style.display = "block";
     cv.innerHTML = `
       <div class="confirm">
-        <div class="badge">🎉</div>
+        <!-- The moment the customer has just paid is the most important frame on the site and
+             it was a 🎉 emoji in a circle. The emoji stays as the fallback the image error
+             handler restores. -->
+        <img class="track-art" src="${AE.ART.ordered}" alt="" onerror="this.remove();document.getElementById('ok-badge').hidden=false">
+        <div class="badge" id="ok-badge" hidden>🎉</div>
         <h1>${t("confirm_t")}</h1>
         <p style="margin-top:8px">${t("confirm_d")}</p>
         <p style="margin-top:14px;font-weight:700;color:var(--ink)">${t("confirm_keep")}</p>

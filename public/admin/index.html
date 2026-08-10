@@ -3,8 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Saint Fetch — Admin</title>
-<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<title>Ellie - Admin</title>
+<link rel="icon" href="/assets/brand/ellie-favicon.png" type="image/png">
+<!-- Installable dashboard. Maryam runs the shop from a phone in a stockroom, so the admin is a
+     PWA: home-screen icon, standalone window, no browser chrome eating the top 90px. The
+     service worker caches the shell only and never the API, so what she reads is always live. -->
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<meta name="theme-color" content="#264132">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ellie">
+<link rel="apple-touch-icon" href="/assets/brand/ellie-icon-512.png">
 <style>
   :root{
     --bg:#F3F7F1; --card:#FFFFFF; --ink:#1E2B24; --mut:#6B7A6E; --line:#DDE6DA;
@@ -17,6 +27,14 @@
   button{font:inherit;border:none;background:none;cursor:pointer;color:inherit}
   input,select,textarea{font:inherit;color:var(--ink)}
   ::placeholder{color:#9fb0a4}
+
+  /* Standing warning that edits are landing on this server only. Deliberately loud and
+     deliberately not dismissible: the moment it can be clicked away it stops being true. */
+  #sync-warn{position:fixed;top:0;left:0;right:0;z-index:90;background:var(--red);color:#fff;
+    padding:10px 18px;font-size:13px;font-weight:700;line-height:1.45;text-align:center}
+  #sync-warn span{font-weight:600;opacity:.92}
+  body.has-sync-warn #shell aside{padding-top:44px}
+  body.has-sync-warn #view{padding-top:44px}
 
   /* ---------- login ---------- */
   #login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:100}
@@ -151,8 +169,8 @@
 
 <div id="login">
   <div class="login-card">
-    <img class="mark" src="/assets/brand/mark.png" alt="">
-    <h1>Saint Fetch — Store Admin</h1>
+    <img class="mark" src="/assets/brand/ellie-mark.png" alt="">
+    <h1>Ellie - Store Admin</h1>
     <p>Enter your passcode to manage the store.</p>
     <input id="passcode" type="password" placeholder="Passcode" autofocus>
     <div class="err" id="login-err">Wrong passcode — try again.</div>
@@ -161,10 +179,11 @@
 </div>
 
 <div id="shell">
+  <div id="sync-warn" style="display:none"></div>
   <aside>
     <a class="side-logo" href="#/dashboard">
-      <img class="mark" src="/assets/brand/mark-cream.png" alt="">
-      <span class="txt">Saint Fetch<span class="sub">Store admin</span></span>
+      <img class="mark" src="/assets/brand/ellie-mark-cream.png" alt="">
+      <span class="txt">Ellie<span class="sub">Store admin</span></span>
     </a>
     <nav class="menu" id="menu">
       <a href="#/dashboard" data-m="dashboard">📊 <span class="t">Dashboard</span></a>
@@ -172,18 +191,31 @@
       <a href="#/products" data-m="products">🏷 <span class="t">Products</span></a>
       <a href="#/categories" data-m="categories">🗂 <span class="t">Categories</span></a>
       <a href="#/appearance" data-m="appearance">🎨 <span class="t">Appearance</span></a>
+      <a href="#/content" data-m="content">📝 <span class="t">Content</span></a>
       <a href="#/settings" data-m="settings">⚙️ <span class="t">Settings</span></a>
     </nav>
     <div class="side-foot">
+      <!-- Hidden until the browser tells us an install is actually possible, so it is never a
+           button that does nothing. -->
+      <a href="#" id="install-btn" style="display:none">⬇ Install app</a>
       <a href="/" target="_blank">↗ View store</a>
       <a href="#" id="logout">Log out</a>
     </div>
   </aside>
-  <main id="view"></main>
+  <main id="view">
+    <!-- Filled in by checkSync(). Only ever visible when a save could not reach the shared
+         database, so it is never decorative noise. -->
+  </main>
 </div>
 
 <div id="toast"></div>
 
+<!-- Same defaults the storefront renders when settings are empty, so the Appearance editors
+     prefill with the words actually on the page rather than blank boxes. -->
+<!-- The storefront copy catalogue, so the content editor can prefill every field with the
+     exact string the shop currently shows and store only what actually changed. -->
+<script src="/assets/copy.js"></script>
+<script src="/assets/home-defaults.js"></script>
 <script>
 "use strict";
 /* ================= helpers ================= */
@@ -211,6 +243,10 @@ async function api(path, opts = {}) {
   if (r.status === 401) { showLogin(); throw new Error("Session expired — log in again."); }
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || "Something went wrong");
+  // A write may have succeeded onto this server's disk while failing to reach the shared
+  // database. Re-checking after every write is what makes the banner appear on the save that
+  // actually degraded, rather than on the next full page load.
+  if ((opts.method || "GET") !== "GET") checkSync();
   return data;
 }
 
@@ -255,7 +291,56 @@ const fmtDate = (iso) => (iso || "").replace("T", " · ").slice(0, 18);
 
 /* ================= auth ================= */
 function showLogin() { $("#login").style.display = "flex"; $("#shell").style.display = "none"; }
-function showShell() { $("#login").style.display = "none"; $("#shell").style.display = "block"; route(); refreshBadge(); }
+function showShell() { $("#login").style.display = "none"; $("#shell").style.display = "block"; route(); refreshBadge(); initInstallUI(); }
+
+/* ---------- installable dashboard ----------
+ * Registered only after the page has loaded so it never competes with the first render, and
+ * only over http on localhost or https, because a service worker is refused on a plain-http
+ * LAN address and the console error looks alarming without being a real problem.
+ *
+ * Chrome fires beforeinstallprompt instead of showing its own button; we stash the event and
+ * surface a real "Install" button in the sidebar. iOS Safari fires nothing at all and needs
+ * Share then Add to Home Screen by hand, so on iOS we show that instruction instead of a
+ * button that could not work. */
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  const b = document.getElementById("install-btn");
+  if (b) b.style.display = "";
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  const b = document.getElementById("install-btn");
+  if (b) b.style.display = "none";
+  toast("✓ Ellie Admin installed. Open it from your home screen.");
+});
+window.addEventListener("load", () => {
+  if (!("serviceWorker" in navigator)) return;
+  if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
+  navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin" }).catch(() => {});
+});
+function initInstallUI() {
+  const b = document.getElementById("install-btn");
+  if (!b) return;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone) { b.style.display = "none"; return; }
+  if (isIOS) {
+    b.style.display = "";
+    b.textContent = "📲 Add to Home Screen";
+    b.onclick = () => alert("In Safari, tap the Share button at the bottom, then choose 'Add to Home Screen'.");
+    return;
+  }
+  b.style.display = deferredInstall ? "" : "none";
+  b.onclick = async () => {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    await deferredInstall.userChoice;
+    deferredInstall = null;
+    b.style.display = "none";
+  };
+}
 
 $("#login-btn").onclick = doLogin;
 $("#passcode").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
@@ -675,10 +760,17 @@ VIEWS.categories = async () => {
     <div class="grid2" style="grid-template-columns:1.2fr .8fr;align-items:start">
       <div class="card" style="padding:6px 12px">
         ${cats.length ? `<table>
-          <tr><th style="width:50px"></th><th>Name (EN)</th><th>Name (AR)</th><th style="width:70px">Order</th><th style="width:130px"></th></tr>
+          <tr><th style="width:50px"></th><th style="width:86px">Photo</th><th>Name (EN)</th><th>Name (AR)</th><th style="width:70px">Order</th><th style="width:130px"></th></tr>
           ${cats.map((c) => `
           <tr>
             <td><input value="${esc(c.emoji)}" data-cf="emoji" data-ci="${c.id}" style="width:44px;text-align:center;border:1.5px solid var(--line);border-radius:8px;padding:7px 4px"></td>
+            <td>
+              <div style="display:flex;gap:5px;align-items:center">
+                <img data-cimg-prev="${c.id}" src="${esc(c.image || "")}" style="width:34px;height:34px;object-fit:cover;border:1px solid var(--line);border-radius:8px;background:var(--bg);${c.image ? "" : "display:none"}">
+                <button class="btn ghost sm" data-cimg="${c.id}" style="padding:6px 8px">${c.image ? "↻" : "＋"}</button>
+                <button class="btn sm danger" data-cimg-rm="${c.id}" style="padding:6px 8px;${c.image ? "" : "display:none"}">✕</button>
+              </div>
+            </td>
             <td><input value="${esc(c.name_en)}" data-cf="name_en" data-ci="${c.id}" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px"></td>
             <td><input value="${esc(c.name_ar)}" dir="rtl" data-cf="name_ar" data-ci="${c.id}" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px"></td>
             <td><input value="${c.order}" data-cf="order" data-ci="${c.id}" inputmode="numeric" style="width:52px;text-align:center;border:1.5px solid var(--line);border-radius:8px;padding:7px 4px"></td>
@@ -706,10 +798,28 @@ VIEWS.categories = async () => {
     await api("/categories", { method: "POST", body: { name_en, name_ar: $("#nc-ar").value.trim(), emoji: $("#nc-emoji").value.trim(), order: parseInt($("#nc-order").value) || cats.length + 1 } });
     CATS_CACHE = null; toast("✓ Category added"); route();
   };
+  // Category photographs. These are what turn the "Shop by companion" row from six emoji into
+  // a shelf of pictures, so Maryam has to be able to set them herself. Held locally and written
+  // by that row's Save, matching how every other field in this table behaves.
+  const catImgs = {};
+  cats.forEach((c) => { catImgs[c.id] = c.image || ""; });
+  const paintCatImg = (id) => {
+    const prev = $(`[data-cimg-prev="${id}"]`), btn = $(`[data-cimg="${id}"]`), x = $(`[data-cimg-rm="${id}"]`);
+    if (catImgs[id]) { prev.src = catImgs[id]; prev.style.display = ""; btn.textContent = "↻"; x.style.display = ""; }
+    else { prev.style.display = "none"; btn.textContent = "＋"; x.style.display = "none"; }
+  };
+  $$("[data-cimg]").forEach((b) => b.onclick = () => {
+    const id = b.dataset.cimg;
+    pickImages(false, (urls) => { catImgs[id] = urls[0]; paintCatImg(id); toast("✓ Photo ready — hit Save on this row"); });
+  });
+  $$("[data-cimg-rm]").forEach((b) => b.onclick = () => {
+    const id = b.dataset.cimgRm; catImgs[id] = ""; paintCatImg(id); toast("Photo removed — hit Save on this row");
+  });
+
   $$("[data-csave]").forEach((b) => b.onclick = async () => {
     const id = b.dataset.csave;
     const val = (f) => $(`[data-cf="${f}"][data-ci="${id}"]`).value;
-    await api("/categories/" + id, { method: "PUT", body: { emoji: val("emoji"), name_en: val("name_en"), name_ar: val("name_ar"), order: parseInt(val("order")) || 0 } });
+    await api("/categories/" + id, { method: "PUT", body: { emoji: val("emoji"), name_en: val("name_en"), name_ar: val("name_ar"), order: parseInt(val("order")) || 0, image: catImgs[id] || "" } });
     CATS_CACHE = null; toast("✓ Saved"); route();
   });
   $$("[data-cdel]").forEach((b) => b.onclick = async () => {
@@ -727,6 +837,52 @@ VIEWS.appearance = async () => {
     { title: "", sub: "", emoji: "🐱", bg: "#FFF3E3", color: "#6d6154", link: "/shop.html" },
     { title: "", sub: "", emoji: "🧍", bg: "#EEF0FA", color: "#5a6382", link: "/shop.html" }];
   const strip = s.saleStrip || {};
+
+  // The editors below prefill from settings, and from the shipped defaults when settings carry
+  // nothing yet, so Maryam edits the words she can see on the homepage instead of guessing at
+  // empty boxes. FAQ always shows one spare blank row so adding a sixth question needs no
+  // "add row" button; blank rows are dropped on save.
+  const HD = window.ELLIE_HOME_DEFAULTS || { bundles: [], reviews: [], faq: [] };
+  const nonEmpty = (a) => Array.isArray(a) && a.length > 0;
+  const BUNDLES = (nonEmpty(s.bundles) ? s.bundles : HD.bundles).slice(0, 3);
+  while (BUNDLES.length < 3) BUNDLES.push({});
+  const REVIEWS = (nonEmpty(s.reviews) ? s.reviews : HD.reviews).slice(0, 3);
+  while (REVIEWS.length < 3) REVIEWS.push({});
+  const FAQS = (nonEmpty(s.faq) ? s.faq : HD.faq).slice(0, 11).concat([{}]);
+
+  // Every non-product photograph on the shop, with the shipped file as the preview when the
+  // owner has not replaced it. `media` overrides are sparse: an empty slot means "use the one
+  // that shipped", which is why removing a picture restores the original rather than blanking.
+  const MEDIA_SLOTS = [
+    ["footerWide",  "Footer picture — computer", "wide, 21:9"],
+    ["footerTall",  "Footer picture — phone", "tall, 9:16"],
+    ["strip",       "WhatsApp strip picture", "wide"],
+    ["step1",       "Step 1 picture", "pick your things"],
+    ["step2",       "Step 2 picture", "we call to confirm"],
+    ["step3",       "Step 3 picture", "it arrives"],
+    ["trustDel",    "Trust icon — delivery", "square"],
+    ["trustCod",    "Trust icon — cash", "square"],
+    ["trustGen",    "Trust icon — genuine", "square"],
+    ["trustHelp",   "Trust icon — a real person", "square"],
+    ["emptyCart",   "Empty cart picture", ""],
+    ["noResults",   "Nothing found picture", ""],
+    ["ordered",     "Order placed picture", ""],
+    ["track",       "Track order picture", ""],
+  ];
+  const MEDIA_SHIPPED = {
+    footerWide: "/assets/brand/wool/footer-wide-v2.jpg",
+    footerTall: "/assets/brand/wool/footer-tall-v2.jpg",
+    strip:      "/assets/brand/wool/strip-wide-v2.jpg",
+    step1: (HD.steps || [])[0] || "", step2: (HD.steps || [])[1] || "", step3: (HD.steps || [])[2] || "",
+    trustDel: (HD.trustIcons || {}).del || "", trustCod: (HD.trustIcons || {}).cod || "",
+    trustGen: (HD.trustIcons || {}).gen || "", trustHelp: (HD.trustIcons || {}).help || "",
+    emptyCart: "/assets/brand/wool/empty-cart-v2.jpg",
+    noResults: "/assets/brand/wool/no-results-v2.jpg",
+    ordered:   "/assets/brand/wool/ordered-v2.jpg",
+    track:     "/assets/brand/wool/step-3-v2.jpg",
+  };
+  const mediaVal = (k) => ((s.media || {})[k] || MEDIA_SHIPPED[k] || "");
+
 
   $("#view").innerHTML = `
     <div class="topbar"><h1>Appearance</h1><a class="btn ghost sm" href="/" target="_blank">↗ Preview store</a></div>
@@ -757,11 +913,23 @@ VIEWS.appearance = async () => {
       <div class="grid3">
         <div class="field"><label>Button text (English)</label><input id="h-cta" value="${esc(hero.ctaText || "")}"></div>
         <div class="field"><label>Button text (Arabic)</label><input id="h-cta_ar" dir="rtl" value="${esc(hero.ctaText_ar || "")}"></div>
-        <div class="field"><label>Hero image</label>
+        <div class="field"><label>Hero image — computer (wide)</label>
           <div style="display:flex;gap:10px;align-items:center">
-            ${hero.image ? `<img src="${esc(hero.image)}" style="width:54px;height:54px;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:var(--bg)">` : ""}
+            ${hero.image ? `<img src="${esc(hero.image)}" style="width:54px;height:54px;object-fit:cover;border:1px solid var(--line);border-radius:10px;background:var(--bg)">` : ""}
             <button class="btn ghost sm" id="h-img">${hero.image ? "Change" : "Upload"}</button>
             ${hero.image ? `<button class="btn sm danger" id="h-img-rm">✕</button>` : ""}
+          </div>
+        </div>
+      </div>
+      <!-- The phone crop is a separate picture, not the wide one squashed. Without it the wide
+           image still works, it just falls back to the small-art treatment on a phone. -->
+      <div class="grid2">
+        <div class="field"><label>Hero image — phone (tall)
+          <span style="font-weight:600;color:var(--mut);font-size:11.5px">— optional. A tall crop of the same scene, roughly 4 wide by 5 tall. Leave empty to use the wide one.</span></label>
+          <div style="display:flex;gap:10px;align-items:center">
+            ${hero.imageMobile ? `<img src="${esc(hero.imageMobile)}" style="width:44px;height:54px;object-fit:cover;border:1px solid var(--line);border-radius:10px;background:var(--bg)">` : ""}
+            <button class="btn ghost sm" id="h-imgm">${hero.imageMobile ? "Change" : "Upload"}</button>
+            ${hero.imageMobile ? `<button class="btn sm danger" id="h-imgm-rm">✕</button>` : ""}
           </div>
         </div>
       </div>
@@ -780,8 +948,104 @@ VIEWS.appearance = async () => {
             <div class="field"><label>Emoji</label><input data-sc="${i}" data-f="emoji" value="${esc(c.emoji || "")}"></div>
             <div class="field"><label>Background color</label><input type="color" data-sc="${i}" data-f="bg" value="${esc(c.bg || "#FFF3E3")}" style="height:40px;padding:3px"></div>
             <div class="field" style="grid-column:1/-1"><label>Link</label><input data-sc="${i}" data-f="link" value="${esc(c.link || "/shop.html")}"></div>
+            <div class="field" style="grid-column:1/-1"><label>Photo (optional, replaces the emoji)</label>
+              <div style="display:flex;gap:8px;align-items:center">
+                <img data-scimg-prev="${i}" src="${esc(c.image || "")}" style="width:56px;height:38px;object-fit:cover;border:1px solid var(--line);border-radius:9px;background:var(--bg);${c.image ? "" : "display:none"}">
+                <button class="btn ghost sm" data-scimg="${i}">${c.image ? "Change" : "Upload"}</button>
+                <button class="btn sm danger" data-scimg-rm="${i}" style="${c.image ? "" : "display:none"}">✕</button>
+              </div>
+            </div>
           </div>
         </div>`).join("")}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Starter kits <span style="font-weight:600;color:var(--mut);font-size:12px">— the three wide cards under the categories. Clear the English title to hide one.</span></h3>
+      <div class="grid3">
+        ${BUNDLES.map((b, i) => `
+        <div style="border:1.5px dashed var(--line);border-radius:12px;padding:14px">
+          <div class="field"><label>Title (EN)</label><input data-bn="${i}" data-f="title" value="${esc(b.title || "")}"></div>
+          <div class="field"><label>Title (AR)</label><input dir="rtl" data-bn="${i}" data-f="title_ar" value="${esc(b.title_ar || "")}"></div>
+          <div class="field"><label>Text (EN)</label><textarea rows="2" data-bn="${i}" data-f="desc">${esc(b.desc || "")}</textarea></div>
+          <div class="field"><label>Text (AR)</label><textarea rows="2" dir="rtl" data-bn="${i}" data-f="desc_ar">${esc(b.desc_ar || "")}</textarea></div>
+          <div class="grid2">
+            <div class="field"><label>Emoji</label><input data-bn="${i}" data-f="emoji" value="${esc(b.emoji || "")}"></div>
+            <div class="field"><label>Background</label><input type="color" data-bn="${i}" data-f="bg" value="${esc(b.bg || "#EFEBF7")}" style="height:40px;padding:3px"></div>
+          </div>
+          <div class="field"><label>Link</label><input data-bn="${i}" data-f="link" value="${esc(b.link || "/shop.html")}"></div>
+          <div class="field"><label>Photo (optional, replaces the emoji)</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <img data-bimg-prev="${i}" src="${esc(b.image || "")}" style="width:44px;height:44px;object-fit:cover;border:1px solid var(--line);border-radius:9px;background:var(--bg);${b.image ? "" : "display:none"}">
+              <button class="btn ghost sm" data-bimg="${i}">${b.image ? "Change" : "Upload"}</button>
+              <button class="btn sm danger" data-bimg-rm="${i}" style="${b.image ? "" : "display:none"}">✕</button>
+            </div>
+          </div>
+        </div>`).join("")}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>What customers say
+        <span style="font-weight:600;color:var(--mut);font-size:12px">— clear the quote to remove one. Empty them all and the whole section disappears from the homepage.</span></h3>
+      <p style="color:var(--tang);font-size:12.5px;font-weight:700;margin:-4px 0 12px">
+        These three are sample reviews with invented names. Replace them with real customers, or clear them, before you go live.</p>
+      <div class="grid3">
+        ${REVIEWS.map((r, i) => `
+        <div style="border:1.5px dashed var(--line);border-radius:12px;padding:14px">
+          <div class="field"><label>Quote (EN)</label><textarea rows="3" data-rv="${i}" data-f="text">${esc(r.text || "")}</textarea></div>
+          <div class="field"><label>Quote (AR)</label><textarea rows="3" dir="rtl" data-rv="${i}" data-f="text_ar">${esc(r.text_ar || "")}</textarea></div>
+          <div class="grid2">
+            <div class="field"><label>Name (EN)</label><input data-rv="${i}" data-f="name" value="${esc(r.name || "")}"></div>
+            <div class="field"><label>Name (AR)</label><input dir="rtl" data-rv="${i}" data-f="name_ar" value="${esc(r.name_ar || "")}"></div>
+            <div class="field"><label>Area (EN)</label><input data-rv="${i}" data-f="where" value="${esc(r.where || "")}"></div>
+            <div class="field"><label>Area (AR)</label><input dir="rtl" data-rv="${i}" data-f="where_ar" value="${esc(r.where_ar || "")}"></div>
+          </div>
+        </div>`).join("")}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Delivery band <span style="font-weight:600;color:var(--mut);font-size:12px">— the fee, the threshold and the hours come from Settings, so they can never go stale here</span></h3>
+      <div class="grid2">
+        <div class="field"><label>Sentence (EN)</label><textarea rows="2" id="d-note">${esc(s.deliveryNote || HD.deliveryNote || "")}</textarea></div>
+        <div class="field"><label>Sentence (AR)</label><textarea rows="2" dir="rtl" id="d-note_ar">${esc(s.deliveryNote_ar || HD.deliveryNote_ar || "")}</textarea></div>
+        <div class="field"><label>Areas (EN) — separated by commas</label><textarea rows="3" id="d-areas">${esc(s.deliveryAreas || HD.deliveryAreas || "")}</textarea></div>
+        <div class="field"><label>Areas (AR) — separated by commas</label><textarea rows="3" dir="rtl" id="d-areas_ar">${esc(s.deliveryAreas_ar || HD.deliveryAreas_ar || "")}</textarea></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Questions people ask <span style="font-weight:600;color:var(--mut);font-size:12px">— clear a question to remove it. Empty rows are ignored.</span></h3>
+      ${FAQS.map((f, i) => `
+        <div style="border:1.5px dashed var(--line);border-radius:12px;padding:14px;margin-bottom:10px">
+          <div class="grid2">
+            <div class="field"><label>Question ${i + 1} (EN)</label><input data-fq="${i}" data-f="q" value="${esc(f.q || "")}"></div>
+            <div class="field"><label>Question ${i + 1} (AR)</label><input dir="rtl" data-fq="${i}" data-f="q_ar" value="${esc(f.q_ar || "")}"></div>
+            <div class="field"><label>Answer (EN)</label><textarea rows="2" data-fq="${i}" data-f="a">${esc(f.a || "")}</textarea></div>
+            <div class="field"><label>Answer (AR)</label><textarea rows="2" dir="rtl" data-fq="${i}" data-f="a_ar">${esc(f.a_ar || "")}</textarea></div>
+          </div>
+        </div>`).join("")}
+    </div>
+
+<div class="card" style="margin-top:14px">
+      <h3>Site pictures <span style="font-weight:600;color:var(--mut);font-size:12px">— the photographs that are not products</span></h3>
+      <p style="color:var(--mut);font-size:13px;margin-top:-4px;margin-bottom:12px">
+        Leave one empty to use the picture the shop shipped with. The footer uses a wide picture on a
+        computer and a tall one on a phone, so both are here.
+      </p>
+      <div class="grid3">
+        ${MEDIA_SLOTS.map(([key, label, hint]) => `
+          <div class="field">
+            <label>${esc(label)}
+              ${hint ? `<span style="font-weight:600;color:var(--mut);font-size:11.5px">— ${esc(hint)}</span>` : ""}</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <img data-mimg-prev="${esc(key)}" src="${esc(mediaVal(key))}"
+                   style="width:62px;height:44px;object-fit:cover;border:1px solid var(--line);border-radius:9px;background:var(--bg)">
+              <button class="btn ghost sm" data-mimg="${esc(key)}">Change</button>
+              <button class="btn sm danger" data-mimg-rm="${esc(key)}" style="${(s.media||{})[key] ? "" : "display:none"}">✕</button>
+            </div>
+          </div>`).join("")}
       </div>
     </div>
 
@@ -811,6 +1075,60 @@ VIEWS.appearance = async () => {
   const rm = $("#h-img-rm");
   if (rm) rm.onclick = () => { heroImage = ""; toast("Hero image removed — hit Save"); };
 
+  let heroImageMobile = hero.imageMobile || "";
+  $("#h-imgm").onclick = () => pickImages(false, (urls) => { heroImageMobile = urls[0]; toast("✓ Phone hero ready — hit Save"); });
+  const rmm = $("#h-imgm-rm");
+  if (rmm) rmm.onclick = () => { heroImageMobile = ""; toast("Phone hero removed — hit Save"); };
+
+  // Starter kit photos. Held in a local array and written on Save like the hero image, so
+  // uploading a picture and then leaving the page without saving changes nothing.
+  const bundleImgs = BUNDLES.map((b) => b.image || "");
+  const paintBundleImg = (i) => {
+    const prev = $(`[data-bimg-prev="${i}"]`), btn = $(`[data-bimg="${i}"]`), x = $(`[data-bimg-rm="${i}"]`);
+    if (bundleImgs[i]) { prev.src = bundleImgs[i]; prev.style.display = ""; btn.textContent = "Change"; x.style.display = ""; }
+    else { prev.style.display = "none"; btn.textContent = "Upload"; x.style.display = "none"; }
+  };
+  // Side-card photos. Same local-then-save pattern as the hero and the starter kits. These
+  // were previously not editable at all AND were silently dropped by Save, which quietly wiped
+  // both hero banners the first time anyone touched the Appearance page.
+  const scImgs = sc.map((c) => c.image || "");
+  const paintScImg = (i) => {
+    const prev = $(`[data-scimg-prev="${i}"]`), btn = $(`[data-scimg="${i}"]`), x = $(`[data-scimg-rm="${i}"]`);
+    if (scImgs[i]) { prev.src = scImgs[i]; prev.style.display = ""; btn.textContent = "Change"; x.style.display = ""; }
+    else { prev.style.display = "none"; btn.textContent = "Upload"; x.style.display = "none"; }
+  };
+  $$("[data-scimg]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.scimg;
+    pickImages(false, (urls) => { scImgs[i] = urls[0]; paintScImg(i); toast("✓ Photo ready — hit Save"); });
+  });
+  $$("[data-scimg-rm]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.scimgRm; scImgs[i] = ""; paintScImg(i); toast("Photo removed — hit Save");
+  });
+
+  $$("[data-bimg]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.bimg;
+    pickImages(false, (urls) => { bundleImgs[i] = urls[0]; paintBundleImg(i); toast("✓ Photo ready — hit Save"); });
+  });
+  $$("[data-bimg-rm]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.bimgRm; bundleImgs[i] = ""; paintBundleImg(i); toast("Photo removed — hit Save");
+  });
+
+// Site pictures. Same local-then-Save pattern as every other image control here.
+  const mediaImgs = {};
+  MEDIA_SLOTS.forEach(([k]) => { mediaImgs[k] = (s.media || {})[k] || ""; });
+  const paintMedia = (k) => {
+    const prev = $(`[data-mimg-prev="${k}"]`), x = $(`[data-mimg-rm="${k}"]`);
+    prev.src = mediaImgs[k] || MEDIA_SHIPPED[k] || "";
+    x.style.display = mediaImgs[k] ? "" : "none";
+  };
+  $$("[data-mimg]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.mimg;
+    pickImages(false, (urls) => { mediaImgs[k] = urls[0]; paintMedia(k); toast("✓ Picture ready — hit Save"); });
+  });
+  $$("[data-mimg-rm]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.mimgRm; mediaImgs[k] = ""; paintMedia(k); toast("Back to the original picture — hit Save");
+  });
+
   $$("[data-feat]").forEach((b) => b.onclick = async () => {
     const prod = products.find((x) => x.id === b.dataset.feat);
     prod.featured = !prod.featured;
@@ -826,8 +1144,34 @@ VIEWS.appearance = async () => {
     const sideCards = [0, 1].map((i) => {
       const get = (f) => { const el = $(`[data-sc="${i}"][data-f="${f}"]`); return el ? el.value : ""; };
       return { title: get("title"), title_ar: get("title_ar"), sub: get("sub"), sub_ar: get("sub_ar"),
-               emoji: get("emoji"), bg: get("bg"), color: sc[i].color || "#3a3126", link: get("link") };
+               emoji: get("emoji"), bg: get("bg"), color: sc[i].color || "#3a3126", link: get("link"),
+               image: scImgs[i] || "" };
     });
+    // Rows are dropped when their headline field is blank, which is how a kit, a review or a
+    // question gets removed: clear it and save. An entirely empty list is saved as an empty
+    // array rather than omitted, so the homepage hides that section instead of falling back to
+    // the shipped defaults and resurrecting copy Maryam deliberately deleted.
+    const bundles = BUNDLES.map((_, i) => {
+      const get = (f) => { const el = $(`[data-bn="${i}"][data-f="${f}"]`); return el ? el.value.trim() : ""; };
+      return { title: get("title"), title_ar: get("title_ar"), desc: get("desc"), desc_ar: get("desc_ar"),
+               emoji: get("emoji"), bg: get("bg"), color: BUNDLES[i].color || "#4A3F5C",
+               link: get("link") || "/shop.html", image: bundleImgs[i] || "" };
+    }).filter((b) => b.title);
+
+    const reviews = REVIEWS.map((_, i) => {
+      const get = (f) => { const el = $(`[data-rv="${i}"][data-f="${f}"]`); return el ? el.value.trim() : ""; };
+      // `pet` is carried through from the row it was loaded with. It has no editor yet, and a
+      // field with no editor is exactly the kind that gets silently dropped on save — which is
+      // how the hero's phone image and both side-card photos were lost earlier today.
+      return { text: get("text"), text_ar: get("text_ar"), name: get("name"), name_ar: get("name_ar"),
+               where: get("where"), where_ar: get("where_ar"), pet: REVIEWS[i].pet || "" };
+    }).filter((r) => r.text);
+
+    const faq = FAQS.map((_, i) => {
+      const get = (f) => { const el = $(`[data-fq="${i}"][data-f="${f}"]`); return el ? el.value.trim() : ""; };
+      return { q: get("q"), q_ar: get("q_ar"), a: get("a"), a_ar: get("a_ar") };
+    }).filter((f) => f.q);
+
     try {
       await api("/settings", { method: "PUT", body: {
         announcement: $("#a-ann").value, announcement_ar: $("#a-ann_ar").value,
@@ -836,12 +1180,141 @@ VIEWS.appearance = async () => {
           title: $("#h-title").value, title_ar: $("#h-title_ar").value,
           sub: $("#h-sub").value, sub_ar: $("#h-sub_ar").value,
           ctaText: $("#h-cta").value, ctaText_ar: $("#h-cta_ar").value,
-          ctaLink: $("#h-ctaLink").value, image: heroImage, sideCards,
+          ctaLink: $("#h-ctaLink").value, image: heroImage, imageMobile: heroImageMobile, sideCards,
         },
+        bundles, reviews, faq,
+        // Stored flat for the editor, then mapped onto the shapes the storefront already reads:
+        // `steps` is an array, `trustIcons` is a keyed object, and the rest are looked up by name.
+        media: Object.fromEntries(Object.entries(mediaImgs).filter(([, v]) => v)),
+        steps: [mediaImgs.step1 || (HD.steps || [])[0] || "",
+                mediaImgs.step2 || (HD.steps || [])[1] || "",
+                mediaImgs.step3 || (HD.steps || [])[2] || ""],
+        trustIcons: {
+          del:  mediaImgs.trustDel  || (HD.trustIcons || {}).del  || "",
+          cod:  mediaImgs.trustCod  || (HD.trustIcons || {}).cod  || "",
+          gen:  mediaImgs.trustGen  || (HD.trustIcons || {}).gen  || "",
+          help: mediaImgs.trustHelp || (HD.trustIcons || {}).help || "",
+        },
+        deliveryNote: $("#d-note").value.trim(), deliveryNote_ar: $("#d-note_ar").value.trim(),
+        deliveryAreas: $("#d-areas").value.trim(), deliveryAreas_ar: $("#d-areas_ar").value.trim(),
         saleStrip: { title: $("#st-title").value, title_ar: $("#st-title_ar").value,
                      desc: $("#st-desc").value, desc_ar: $("#st-desc_ar").value },
       }});
       toast("✓ Appearance saved — refresh the store to see it");
+    } catch (e) { toast(e.message, true); }
+  };
+};
+
+/* ================= content (every word on the site) ================= */
+// The storefront reads 133 strings from copy.js, in two languages. Rather than 266 hand-written
+// fields, this screen renders them from one manifest: the groups below are the section names a
+// shop owner recognises, and any key not listed still shows up under "Everything else", so a
+// string added to copy.js later can never become quietly uneditable.
+const COPY_GROUPS = [
+  ["Header and search", ["search_ph","search","cart","deals","all","shop","track","lang","saved","new_in"]],
+  ["Homepage sections", ["hero_cta","shop_by","bundles_h","bundles_d","bundle_go","deals_h","deals_all",
+                         "featured","see_all","shelves_h","best","says_h","says_d","results"]],
+  ["Trust strip", ["trust_del_t","trust_del_d","trust_cod_t","trust_cod_d",
+                   "trust_gen_t","trust_gen_d","trust_help_t","trust_help_d"]],
+  ["How ordering works", ["how_h","how1_t","how1_d","how2_t","how2_d","how3_t","how3_d"]],
+  ["Delivery band", ["deliv_h","deliv_all","areas_h","fact_fee","fact_free","fact_when","fact_when_v","fact_pay","fact_pay_v"]],
+  ["Questions (FAQ)", ["faq_h","faq_more"]],
+  ["WhatsApp strip and button", ["subscribe_t","subscribe_d","subscribe_cta","wa_float","wa_bubble"]],
+  ["Footer", ["f_tagline","f_shop_h","f_help_h","f_reach_h","f_cart","f_faq","f_hours","f_hours_l",
+              "f_phone_l","f_wa_l","f_cod","f_amman","f_rights","f_made",
+              "footer_delivery","footer_returns","footer_wa","footer_ig"]],
+  ["Product page", ["choose","qty","add_to_cart","in_stock","low_stock","out_stock","sku","related",
+                    "back_shop","add","added","out","sale","bestseller","new_b","for_humans"]],
+  ["Shop and sorting", ["sort_new","sort_price_a","sort_price_d","sort_name","no_results","go_shop"]],
+  ["Cart and checkout", ["cart_title","cart_empty","cart_empty_d","summary","subtotal","delivery","free",
+                         "total","free_note","checkout","your_details","name","phone","city","address",
+                         "note","payment","cod","cliq","place","placing","order"]],
+  ["Order confirmation", ["confirm_t","confirm_d","confirm_keep","cliq_pay","continue"]],
+  ["Order tracking", ["track_t","track_d","order_no","track_btn","not_found",
+                      "st_new","st_new_d","st_preparing","st_preparing_d","st_delivered","st_delivered_d","st_cancelled"]],
+];
+
+// A string like "Free delivery over {n} JD" carries a live value. If an edit drops the
+// placeholder the number silently disappears from the shop, so saving is blocked on it.
+function placeholdersIn(str) { return (String(str).match(/\{\w+\}/g) || []).sort().join(","); }
+
+VIEWS.content = async () => {
+  const s = await api("/settings");
+  const DEF = window.ELLIE_COPY || { en: {}, ar: {} };
+  const over = s.copy && typeof s.copy === "object" ? s.copy : {};
+
+  const listed = new Set(COPY_GROUPS.flatMap(([, keys]) => keys));
+  const rest = Object.keys(DEF.en).filter((k) => !listed.has(k)).sort();
+  const groups = rest.length ? COPY_GROUPS.concat([["Everything else", rest]]) : COPY_GROUPS;
+
+  const val = (k, l) => {
+    const o = over[k];
+    return (o && typeof o[l] === "string" && o[l]) || (DEF[l] && DEF[l][k]) || "";
+  };
+  const changed = (k) => {
+    const o = over[k]; if (!o) return false;
+    return ["en", "ar"].some((l) => typeof o[l] === "string" && o[l] && o[l] !== (DEF[l] || {})[k]);
+  };
+
+  $("#view").innerHTML = `
+    <div class="topbar"><h1>Content</h1><a class="btn ghost sm" href="/" target="_blank">↗ Preview store</a></div>
+    <div class="card">
+      <h3>Every word on the shop</h3>
+      <p style="color:var(--mut);font-size:13px;margin-top:-4px">
+        Each box shows what the shop says right now. Change it and it changes on the site.
+        Clear a box to go back to the original wording. Rows you have edited are marked
+        <b style="color:var(--tang)">edited</b>.
+        Text in curly brackets like <code>{n}</code> is a live number, keep it in the sentence.
+      </p>
+    </div>
+    ${groups.map(([title, keys], gi) => `
+      <div class="card" style="margin-top:14px">
+        <h3>${esc(title)} <span style="font-weight:600;color:var(--mut);font-size:12px">— ${keys.length} items</span></h3>
+        <table style="width:100%">
+          <tr><th style="width:22%">Where it appears</th><th>English</th><th>عربي</th><th style="width:70px"></th></tr>
+          ${keys.filter((k) => DEF.en[k] !== undefined).map((k) => `
+            <tr data-row="${esc(k)}">
+              <td style="vertical-align:top;padding-top:12px">
+                <div style="font-size:12.5px;font-weight:700">${esc(k)}</div>
+                ${changed(k) ? `<div style="font-size:11px;font-weight:800;color:var(--tang)">edited</div>` : ""}
+              </td>
+              <td><textarea rows="2" data-ck="${esc(k)}" data-cl="en"
+                    style="width:100%;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">${esc(val(k, "en"))}</textarea></td>
+              <td><textarea rows="2" dir="rtl" data-ck="${esc(k)}" data-cl="ar"
+                    style="width:100%;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">${esc(val(k, "ar"))}</textarea></td>
+              <td style="vertical-align:top;padding-top:10px">
+                <button class="btn ghost sm" data-reset="${esc(k)}" title="Back to the original wording">↺</button>
+              </td>
+            </tr>`).join("")}
+        </table>
+      </div>`).join("")}
+
+    <div class="save-bar"><span class="msg">Changes apply to the live store the moment you save.</span>
+      <button class="btn" id="save-copy">💾 Save content</button></div>`;
+
+  $$("[data-reset]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.reset;
+    $$(`[data-ck="${CSS.escape(k)}"]`).forEach((el) => { el.value = (DEF[el.dataset.cl] || {})[k] || ""; });
+    toast("Back to the original wording — hit Save");
+  });
+
+  $("#save-copy").onclick = async () => {
+    const copy = {};
+    let bad = null;
+    $$("[data-ck]").forEach((el) => {
+      const k = el.dataset.ck, l = el.dataset.cl, v = el.value.trim();
+      const def = (DEF[l] || {})[k] || "";
+      if (!v || v === def) return;                       // store only genuine changes
+      if (placeholdersIn(def) !== placeholdersIn(v)) { bad = bad || { k, l, def }; return; }
+      (copy[k] = copy[k] || {})[l] = v;
+    });
+    if (bad) {
+      toast(`"${bad.k}" (${bad.l}) must keep ${placeholdersIn(bad.def) || "its placeholder"} in the text.`, true);
+      return;
+    }
+    try {
+      await api("/settings", { method: "PUT", body: { copy } });
+      toast("✓ Content saved — refresh the store to see it");
     } catch (e) { toast(e.message, true); }
   };
 };
@@ -856,7 +1329,10 @@ VIEWS.settings = async () => {
       <div>
         <div class="card">
           <h3>Store info</h3>
-          <div class="field"><label>Store name</label><input id="s-name" value="${esc(s.storeName || "Saint Fetch")}"></div>
+          <div class="grid2">
+            <div class="field"><label>Store name (English)</label><input id="s-name" value="${esc(s.storeName || "Ellie")}"></div>
+            <div class="field"><label>اسم المتجر (عربي)</label><input id="s-name-ar" dir="rtl" value="${esc(s.storeName_ar || "")}" placeholder="إيلي"></div>
+          </div>
           <div class="grid2">
             <div class="field"><label>Phone</label><input id="s-phone" value="${esc(s.phone || "")}"></div>
             <div class="field"><label>WhatsApp number</label><input id="s-wa" value="${esc(s.whatsapp || "")}" placeholder="9627XXXXXXXX"></div>
@@ -868,6 +1344,9 @@ VIEWS.settings = async () => {
           <div class="grid2">
             <div class="field"><label>Delivery fee (JD)</label><input id="s-fee" value="${s.deliveryFee ?? 2}" inputmode="decimal"></div>
             <div class="field"><label>Free delivery over (JD)</label><input id="s-free" value="${s.freeDeliveryOver ?? 25}" inputmode="decimal"></div>
+            <!-- Printed next to every price on the shop. It was read everywhere and writable
+                 nowhere, so the shop could never have traded in anything but JD. -->
+            <div class="field"><label>Currency shown next to prices</label><input id="s-cur" value="${esc(s.currency || "JD")}" placeholder="JD"></div>
           </div>
         </div>
       </div>
@@ -878,7 +1357,7 @@ VIEWS.settings = async () => {
             <span class="switch ${pay.cod !== false ? "on" : ""}" id="sw-cod"><span class="tr"></span> 💵 Cash on delivery</span>
             <span class="switch ${pay.cliq !== false ? "on" : ""}" id="sw-cliq"><span class="tr"></span> 📲 CliQ transfer</span>
           </div>
-          <div class="field" style="margin-top:16px"><label>CliQ alias / name</label><input id="s-cliq" value="${esc(pay.cliqAlias || "")}" placeholder="SAINTFETCH">
+          <div class="field" style="margin-top:16px"><label>CliQ alias / name</label><input id="s-cliq" value="${esc(pay.cliqAlias || "")}" placeholder="ELLIEANA">
             <div class="hint">Shown to the customer after they order with CliQ.</div></div>
         </div>
         <div class="card" style="margin-top:14px">
@@ -898,10 +1377,12 @@ VIEWS.settings = async () => {
     if (!cod && !cliq) { toast("Keep at least one payment method on.", true); return; }
     try {
       await api("/settings", { method: "PUT", body: {
-        storeName: $("#s-name").value.trim() || "Saint Fetch",
+        storeName: $("#s-name").value.trim() || "Ellie",
+        storeName_ar: $("#s-name-ar").value.trim(),
         phone: $("#s-phone").value.trim(), whatsapp: $("#s-wa").value.trim(), instagram: $("#s-ig").value.trim(),
         deliveryFee: parseFloat($("#s-fee").value) || 0,
         freeDeliveryOver: parseFloat($("#s-free").value) || 0,
+        currency: $("#s-cur").value.trim() || "JD",
         payments: { cod, cliq, cliqAlias: $("#s-cliq").value.trim() },
         adminPasscode: $("#s-pass").value.trim(),
       }});
@@ -911,10 +1392,34 @@ VIEWS.settings = async () => {
 };
 
 /* ================= boot ================= */
+
+// Saving is allowed to fall back to this server's own disk when the shared database refuses a
+// write, because an admin that cannot save anything is worse than one that saves locally. What
+// is NOT allowed is letting that happen quietly, so the moment the server reports a degraded
+// write this banner goes up and stays up until a save reaches the database again.
+async function checkSync(info) {
+  try {
+    const sync = info || (await (await fetch("/api/admin/me")).json()).sync;
+    const el = document.getElementById("sync-warn");
+    if (!el) return;
+    if (sync && sync.degraded) {
+      el.innerHTML = "⚠️ Your changes are being saved on this server only, not to the shared database. "
+        + "<span>The phone app will not see them, and they are not backed up. Show this to whoever set up Firebase: "
+        + esc(sync.reason || "Firestore write refused") + "</span>";
+      el.style.display = "";
+      document.body.classList.add("has-sync-warn");
+    } else {
+      el.style.display = "none";
+      document.body.classList.remove("has-sync-warn");
+    }
+  } catch {}
+}
+
 (async () => {
   try {
     const r = await fetch("/api/admin/me");
-    if (r.ok) showShell(); else showLogin();
+    if (r.ok) { const info = await r.json(); showShell(); checkSync(info.sync); }
+    else showLogin();
   } catch { showLogin(); }
 })();
 </script>

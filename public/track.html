@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Track order — Saint Fetch</title>
-<link rel="icon" href="/assets/brand/favicon.png" type="image/png">
+<title>Track order - Ellie</title>
+<link rel="icon" href="/assets/brand/ellie-favicon.png" type="image/png">
 <link rel="stylesheet" href="/assets/store.css">
 </head>
 <body>
@@ -12,12 +12,15 @@
 
 <main>
   <div class="confirm" style="margin-top:34px">
-    <div class="badge">📦</div>
+    <!-- The 📦 emoji badge is kept as the fallback: if the photograph is missing the error
+         handler in store.js removes the image and this still reads as a finished page. -->
+    <img class="track-art" src="/assets/brand/wool/step-3-v2.jpg" alt="" onerror="this.remove()">
+    <div class="badge" id="t-badge" hidden>📦</div>
     <h1 id="t-title"></h1>
     <p id="t-desc" style="margin-top:8px"></p>
     <div class="err" id="err" style="text-align:start;margin-top:16px"></div>
     <div style="text-align:start;margin-top:18px">
-      <div class="field"><label id="l-num"></label><input id="f-num" placeholder="SF-1001"></div>
+      <div class="field"><label id="l-num"></label><input id="f-num" placeholder="AE-1001"></div>
       <div class="field"><label id="l-phone"></label><input id="f-phone" inputmode="tel" placeholder="07X XXX XXXX"></div>
       <button class="btn big wide" id="go"></button>
     </div>
@@ -27,6 +30,7 @@
 
 <footer class="site" id="site-footer"></footer>
 
+<script src="/assets/copy.js"></script>
 <script src="/assets/store.js"></script>
 <script>
 (async () => {
@@ -60,7 +64,7 @@
         const h = (o.history || []).filter((x) => x.status === st).pop();
         return h ? h.at.replace("T", " · ") : "";
       };
-      let html = `<h3 style="font-weight:800;font-size:17px;margin-bottom:6px">${esc(o.number)} — ${money(o.total)}</h3>
+      let html = `<h3 style="font-weight:800;font-size:17px;margin-bottom:6px">${esc(o.number)} · ${money(o.total)}</h3>
         <p style="color:var(--mut);font-size:13px;margin-bottom:14px">${o.items.map((i) =>
           esc((isAr() && i.name_ar ? i.name_ar : i.name)) + " ×" + i.qty).join(" · ")}</p>`;
       if (o.status === "cancelled") {
