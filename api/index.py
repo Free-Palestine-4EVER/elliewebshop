@@ -14,4 +14,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from server import Handler as handler  # noqa: E402,F401
+from server import Handler as _Handler  # noqa: E402
+
+
+class handler(_Handler):
+    """The entrypoint has to be a top-level `app`/`application`/`handler` DEFINED in this module:
+    Vercel's builder inspects the source, and an aliased import (`from server import Handler as
+    handler`) is not recognised — the deploy fails with "Could not find a top-level handler".
+    Subclassing adds no behaviour and keeps all routing in `server.py`."""

@@ -103,7 +103,26 @@ async function api(method, path, body) {
   try { return { status: r.status, json: JSON.parse(text) }; } catch { return { status: r.status, json: text }; }
 }
 
+// The shop is closed to the public until the invitation code is posted (see the gate section in
+// server.py), so every browser context here has to carry the invite cookie or it would only ever
+// photograph the coming-soon door. Deliberately NOT routed through `api()` above: that helper
+// stores whatever Set-Cookie comes back as the ADMIN cookie, and this one is a different door.
+const INVITE_CODE = process.env.ELLIE_INVITE_CODE || "LOOM-2299";
+let inviteCookie = null;
+async function unlockGate() {
+  const r = await fetch(BASE + "/api/invite", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: INVITE_CODE }),
+  });
+  const m = /ae_invite=([a-f0-9]+)/.exec(r.headers.get("set-cookie") || "");
+  if (!m) fail("could not open the pre-launch gate — is ELLIE_INVITE_CODE right?");
+  inviteCookie = { name: "ae_invite", value: m[1], domain: "localhost", path: "/" };
+}
+
 (async () => {
+  await unlockGate();
+
   // create a disposable variable product (3 sizes × 3 colors = 9 variants) so the
   // product-detail / variant-matrix flows have something real to exercise regardless
   // of whether the live catalog currently has any variable products.
@@ -123,6 +142,7 @@ async function api(method, path, body) {
 
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+  await page.context().addCookies([inviteCookie]);
   // Product images now come from an external Firebase host (real client catalog,
   // ~100+ images per listing page) instead of local /uploads/*.svg, so "networkidle"
   // needs more headroom than the old 30s default to avoid flaking on slow image loads.
@@ -321,6 +341,7 @@ async function api(method, path, body) {
 
   // mobile viewport sanity
   const mob = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  await mob.context().addCookies([inviteCookie]);
   mob.setDefaultNavigationTimeout(60000);
   mob.setDefaultTimeout(60000);
   mob.on("pageerror", (e) => fail("mobile JS error: " + e.message));

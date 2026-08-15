@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that every asset the shop references is actually in the git index.
 
-Run this before committing. It exists because `public/assets/copy.js` was once untracked while
+Run this before committing. It exists because `www/assets/copy.js` was once untracked while
 `index.html` and `store.js` both `<script src>` it: committing the HTML without it ships a store
 where all 133 labels fall through to their raw key names ("hero_cta", "shop_by", ...). Every test
 passed at the time, because the working tree had the file. This repo has no remote, so nothing
@@ -25,12 +25,12 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-PUBLIC = os.path.join(ROOT, "public")
+PUBLIC = os.path.join(ROOT, "www")
 
-HTML = ["public/index.html", "public/shop.html", "public/cart.html", "public/product.html",
-        "public/track.html", "public/admin/index.html"]
+HTML = ["www/index.html", "www/shop.html", "www/cart.html", "www/product.html",
+        "www/track.html", "www/admin/index.html"]
 JSON_DATA = ["data/settings.json", "data/categories.json", "data/products.json"]
-JS = ["public/assets/store.js", "public/assets/home-defaults.js"]
+JS = ["www/assets/store.js", "www/assets/home-defaults.js"]
 
 
 def tracked():
@@ -50,7 +50,7 @@ def references():
     refs = set()
     for rel in HTML:
         refs |= set(re.findall(r'(?:src|href)="([^"]+)"', read(rel)))
-    refs |= set(re.findall(r'url\("([^"]+)"\)', read("public/assets/store.css")))
+    refs |= set(re.findall(r'url\("([^"]+)"\)', read("www/assets/store.css")))
     for rel in JS:
         refs |= set(re.findall(r'"(/assets/[^"]+\.(?:jpg|png|webp|svg))"', read(rel)))
     for rel in JSON_DATA:
@@ -81,8 +81,8 @@ def is_asset(ref):
 
 
 def to_path(ref):
-    # /uploads/* is served from the repo root; everything else lives under public/.
-    return ref.lstrip("/") if ref.startswith("/uploads/") else "public" + ref
+    # /uploads/* is served from the repo root; everything else lives under www/.
+    return ref.lstrip("/") if ref.startswith("/uploads/") else "www" + ref
 
 
 def main():

@@ -93,35 +93,7 @@
       "image": "/assets/brand/wool/felt-kit-refill-v2.jpg"
     }
   ],
-  "reviews": [
-    {
-      "text": "Ordered at noon and the food was at my door before six. The driver waited while I found change.",
-      "text_ar": "طلبت الظهر ووصلني الأكل قبل الستة. والسواق استنى لحتى لقيت الفراطة.",
-      "name": "Rand",
-      "name_ar": "رند",
-      "where": "Sweifieh",
-      "where_ar": "الصويفية",
-      "pet": "/assets/brand/wool/say-pet-1-v2.jpg"
-    },
-    {
-      "text": "They called before packing to say the litter I picked was finished, and suggested a better one. I did not have to chase anyone.",
-      "text_ar": "اتصلوا قبل ما يجهزوا ليخبروني إنو الرمل يلي اخترته خلص، واقترحوا أحسن منه. ما اضطريت الحق حدا.",
-      "name": "Omar",
-      "name_ar": "عمر",
-      "where": "Khalda",
-      "where_ar": "خلدا",
-      "pet": "/assets/brand/wool/say-pet-2-v2.jpg"
-    },
-    {
-      "text": "Same price as the shop near me, except I do not have to carry a 15 kilo bag up three floors.",
-      "text_ar": "نفس سعر المحل يلي جنبي، بس ما بضطر أشيل كيس ١٥ كيلو ٣ طوابق.",
-      "name": "Dana",
-      "name_ar": "دانا",
-      "where": "Jabal Amman",
-      "where_ar": "جبل عمّان",
-      "pet": "/assets/brand/wool/say-pet-3-v2.jpg"
-    }
-  ],
+  "reviews": [],
   "faq": [
     {
       "q": "Do you deliver outside Amman?",

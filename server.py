@@ -10,7 +10,12 @@ from urllib.parse import urlparse, parse_qs
 import firestore_store
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-PUBLIC = os.path.join(ROOT, "public")
+# The storefront's static files. This directory was called `public/` until 2026-08-15 and was
+# renamed for one concrete reason: on Vercel, `public/` is the zero-config STATIC output
+# directory, and its contents are therefore excluded from the Python function's bundle — every
+# page 404'd there while working perfectly locally, because the server could not read its own
+# HTML. Nothing else in the project depends on the name; it is computed here and here only.
+PUBLIC = os.path.join(ROOT, "www")
 UPLOADS = os.path.join(ROOT, "uploads")
 DATA = os.path.join(ROOT, "data")
 PORT = int(os.environ.get("PORT", "5179"))
@@ -265,7 +270,7 @@ def admin_token():
 # ---------- pre-launch gate ----------
 #
 # The shop is not open to the public yet. Until a visitor posts the invitation code, every
-# storefront page is answered with `public/coming-soon.html` and every public API with 403, so
+# storefront page is answered with `www/coming-soon.html` and every public API with 403, so
 # the catalogue, prices and settings never leave this process — unlike a gate drawn in the
 # browser, which can only hide a page whose data has already been sent.
 #
@@ -719,7 +724,7 @@ class Handler(BaseHTTPRequestHandler):
         # Vercel has no writable disk, so this no longer lands in uploads/ — it goes straight to
         # Firebase Storage over REST, using the same admin ID token as every other write. Request
         # and response shape ({"name","dataUrl"} in, {"url": ...} out) are unchanged so the admin
-        # JS in public/ keeps working without edits.
+        # JS in www/ keeps working without edits.
         name = re.sub(r"[^\w.\-]", "_", str(body.get("name", "file")))
         data_url = str(body.get("dataUrl", ""))
         m = re.match(r"^data:([\w/+.\-]+);base64,(.+)$", data_url, re.S)
