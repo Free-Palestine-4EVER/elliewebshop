@@ -125,7 +125,14 @@ def load(name):
         return copy.deepcopy(value)
     except Exception as e:
         print(f"[firestore] {name} read failed, serving the local mirror: {e}")
-        return _load_local(name)
+        value = _load_local(name)
+        # Cache the fallback too, with the same TTL. Without this, every single request during
+        # a Firestore outage (or a permanently broken read path, like a missing document) retries
+        # the same failing network call — gate_is_open() alone runs on every page load, so this
+        # turned a misconfigured remote into a ~0.5-1s stall on every request site-wide, not just
+        # a stale-data problem. It still self-heals within _CACHE_TTL once the remote recovers.
+        entry["value"], entry["at"] = value, time.time()
+        return copy.deepcopy(value)
 
 
 def save(name, value):
@@ -340,6 +347,11 @@ def public_product(p):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "AnaElli/1.0"
+    # Without this, Python's stdlib HTTP server hits the classic Nagle/delayed-ACK stall: every
+    # response sent in more than one packet (headers, then body) waits ~40-500ms for the client's
+    # ACK before the next packet goes out. It's invisible in code review and shows up as "the
+    # whole site feels slow" rather than any one slow endpoint.
+    disable_nagle_algorithm = True
 
     # ----- plumbing -----
     def log_message(self, fmt, *args):
@@ -449,7 +461,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/admin/sw.js":
             self.send_header("Service-Worker-Allowed", "/admin")
         if path.startswith("/uploads/") or path.startswith("/assets/"):
-            self.send_header("Cache-Control", "max-age=60")
+            # Both dirs are content-addressed in practice: uploads get a hash suffix on write,
+            # and the convention here is to rename on change rather than overwrite in place
+            # (see CLAUDE.md). Safe to cache hard so repeat page loads don't re-fetch them.
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         self.end_headers()
         try:
             self.wfile.write(body)

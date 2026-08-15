@@ -16,31 +16,31 @@ window.ELLIE_HOME_DEFAULTS = {
       desc: "Food, bowl, collar and the first toys. One order and week one is sorted.",
       desc_ar: "أكل وجاط وطوق وأول ألعاب. طلبية وحدة وأول أسبوع مرتّب.",
       emoji: "🐶", bg: "#EFEBF7", color: "#4A3F5C", link: "/shop.html?cat=c-dogs",
-      image: "/assets/brand/wool/felt-kit-puppy-v2.jpg" },
+      image: "/assets/brand/wool/felt-kit-puppy-v2.avif" },
     { title: "New kitten box", title_ar: "بوكس القطة الجديدة",
       desc: "Litter box, litter, food, and a toy she will actually use.",
       desc_ar: "صندوق رمل ورمل وأكل ولعبة رح تلعب فيها فعلاً.",
       emoji: "🐱", bg: "#F3EFE6", color: "#5B5140", link: "/shop.html?cat=c-cats",
-      image: "/assets/brand/wool/felt-kit-kitten-v2.jpg" },
+      image: "/assets/brand/wool/felt-kit-kitten-v2.avif" },
     { title: "Monthly refill", title_ar: "طلبية الشهر",
       desc: "Food and litter on repeat. Order once, we call you next month.",
       desc_ar: "أكل ورمل كل شهر. اطلب مرة، ومنتصل فيك الشهر الجاي.",
       emoji: "🧻", bg: "#E9EDF3", color: "#3F4B5C", link: "/shop.html?cat=c-care",
-      image: "/assets/brand/wool/felt-kit-refill-v2.jpg" },
+      image: "/assets/brand/wool/felt-kit-refill-v2.avif" },
   ],
 
   // DEMO. Invented customers. Clear or replace before launch.
   reviews: [
     { name: "Rand", name_ar: "رند", where: "Sweifieh", where_ar: "الصويفية",
-      pet: "/assets/brand/wool/say-pet-1-v2.jpg",
+      pet: "/assets/brand/wool/say-pet-1-v2.avif",
       text: "Ordered at noon and the food was at my door before six. The driver waited while I found change.",
       text_ar: "طلبت الظهر ووصلني الأكل قبل الستة. والسواق استنى لحتى لقيت الفراطة." },
     { name: "Omar", name_ar: "عمر", where: "Khalda", where_ar: "خلدا",
-      pet: "/assets/brand/wool/say-pet-2-v2.jpg",
+      pet: "/assets/brand/wool/say-pet-2-v2.avif",
       text: "They called before packing to say the litter I picked was finished, and suggested a better one. I did not have to chase anyone.",
       text_ar: "اتصلوا قبل ما يجهزوا ليخبروني إنو الرمل يلي اخترته خلص، واقترحوا أحسن منه. ما اضطريت الحق حدا." },
     { name: "Dana", name_ar: "دانا", where: "Jabal Amman", where_ar: "جبل عمّان",
-      pet: "/assets/brand/wool/say-pet-3-v2.jpg",
+      pet: "/assets/brand/wool/say-pet-3-v2.avif",
       text: "Same price as the shop near me, except I do not have to carry a 15 kilo bag up three floors.",
       text_ar: "نفس سعر المحل يلي جنبي، بس ما بضطر أشيل كيس ١٥ كيلو ٣ طوابق." },
   ],
@@ -68,19 +68,19 @@ window.ELLIE_HOME_DEFAULTS = {
   // falls back to the inline SVG in index.html, which is why a missing icon is safe but a
   // wrong PATH is not: it would render a broken image.
   trustIcons: {
-    del:  "/assets/brand/wool/icon-del-v2.jpg",
-    cod:  "/assets/brand/wool/icon-cod-v2.jpg",
-    gen:  "/assets/brand/wool/icon-gen-v2.jpg",
-    help: "/assets/brand/wool/icon-help-v2.jpg",
+    del:  "/assets/brand/wool/icon-del-v2.avif",
+    cod:  "/assets/brand/wool/icon-cod-v2.avif",
+    gen:  "/assets/brand/wool/icon-gen-v2.avif",
+    help: "/assets/brand/wool/icon-help-v2.avif",
   },
 
   // "How ordering works" step artwork. A photograph of the customer's own pet is used as the
   // reviewer's avatar rather than a stock face: it is honest (we have no photo of Rand), it is
   // what a pet shop's customers actually want to show, and it dodges inventing a person.
   steps: [
-    "/assets/brand/wool/step-1-v2.jpg",
-    "/assets/brand/wool/step-2-v2.jpg",
-    "/assets/brand/wool/step-3-v2.jpg",
+    "/assets/brand/wool/step-1-v2.avif",
+    "/assets/brand/wool/step-2-v2.avif",
+    "/assets/brand/wool/step-3-v2.avif",
   ],
 
   deliveryAreas: "Sweifieh, Khalda, Abdoun, Jabal Amman, Deir Ghbar, Tla' Al Ali, Shmeisani, Dabouq, Um Uthaina, Marj Al Hamam",

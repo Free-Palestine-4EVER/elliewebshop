@@ -14,6 +14,17 @@
  */
 @import "/assets/fonts.css";
 
+/* Every page (index/shop/product/cart/track) is a real cross-document navigation, not a client
+   route — so without this, the browser's default behaviour is a hard cut to a blank page for
+   the gap between the old page unloading and the new page's JS finishing its first render.
+   This opts Chromium-family browsers into the cross-document View Transition, which crossfades
+   the old page into the new one instead of showing that gap as a flash of white. It's a no-op,
+   not a bug, on browsers that don't support it yet (Safari/Firefox) — they just keep the old
+   default. */
+@view-transition {
+  navigation: auto;
+}
+
 /*
  * Typography, 2026-08-15. The shop was drawn entirely in the system UI stack at weight 800,
  * which is what made it read as an app screenshot rather than as a shop: every heading, price
@@ -437,7 +448,7 @@ header.site{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:
    image are the same shape. */
 .strip::after{content:"";position:absolute;inset-block:0;inset-inline-end:0;z-index:0;
   pointer-events:none;height:100%;width:auto;aspect-ratio:2000/848;
-  background-image:var(--art-strip,url("/assets/brand/wool/strip-wide-v2.jpg"));
+  background-image:var(--art-strip,url("/assets/brand/wool/strip-wide-v2.avif"));
   background-size:cover;background-position:center;background-repeat:no-repeat;
   -webkit-mask-image:linear-gradient(to right,transparent 0,#000 55%);
   mask-image:linear-gradient(to right,transparent 0,#000 55%)}
@@ -490,7 +501,7 @@ footer.site{
      image is a ~140KB download: until it lands, and permanently if it ever 404s, the footer is
      the flat plum panel it used to be rather than unreadable text on white. */
   background-color:var(--plum-d);
-  background-image:var(--art-footer-wide,url("/assets/brand/wool/footer-wide-v2.jpg"));
+  background-image:var(--art-footer-wide,url("/assets/brand/wool/footer-wide-v2.avif"));
   background-size:cover;background-position:center right;background-repeat:no-repeat;
   /* The floating button is fixed to the viewport, so at the very bottom of the page it lands
      on whatever the footer's last row is. This reserves a lane for it rather than letting it
@@ -507,7 +518,7 @@ footer.site > .fveil{position:absolute;inset:0;pointer-events:none;z-index:0;
 @media (max-width:900px){
   /* The wide crop at phone width would show a sliver of fur and nothing else, so the tall crop
      takes over and the veil runs vertically: copy on top, animals along the bottom. */
-  footer.site{background-image:var(--art-footer-tall,url("/assets/brand/wool/footer-tall-v2.jpg"));background-position:center bottom}
+  footer.site{background-image:var(--art-footer-tall,url("/assets/brand/wool/footer-tall-v2.avif"));background-position:center bottom}
   footer.site > .fveil,[dir="rtl"] footer.site > .fveil{background:linear-gradient(to bottom,var(--plum-d) 0%,rgba(51,41,74,.95) 44%,rgba(51,41,74,.62) 70%,rgba(51,41,74,.18) 100%)}
 }
 /* The weave. Two crossed hairline gradients; deliberately near-invisible. */

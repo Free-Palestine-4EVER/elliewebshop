@@ -444,10 +444,10 @@
   // photographs as the rest of the site. Kept in store.js rather than home-defaults.js because
   // every page loads store.js and only the homepage loads the defaults file.
   const ART_DEFAULTS = {
-    emptyCart: "/assets/brand/wool/empty-cart-v2.jpg",
-    noResults: "/assets/brand/wool/no-results-v2.jpg",
-    track:     "/assets/brand/wool/step-3-v2.jpg",
-    ordered:   "/assets/brand/wool/ordered-v2.jpg",
+    emptyCart: "/assets/brand/wool/empty-cart-v2.avif",
+    noResults: "/assets/brand/wool/no-results-v2.avif",
+    track:     "/assets/brand/wool/step-3-v2.avif",
+    ordered:   "/assets/brand/wool/ordered-v2.avif",
   };
   // Same rule as the copy: an override only counts when it holds a value, so emptying the field
   // in admin falls back to the shipped picture rather than leaving a hole.
