@@ -257,11 +257,28 @@ header.site{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:
   /* Full-bleed to the card's edges, and last in the flex order whatever the DOM order is. */
   .promo .art.photo{position:relative;inset:auto;order:9;width:auto;height:auto;
     margin:26px -24px 0}
-  /* Now that the copy sits above the photograph rather than on it, the source crop's empty top
-     third has no job left and reads as a dead band. Cropped from the bottom up: 6/5 of a 4:5
-     frame keeps the animals and the rug with headroom to spare and takes the emptiness out. */
-  .promo .art.photo img{width:100%;height:auto;aspect-ratio:6/5;object-fit:cover;
+  /* The photograph is pulled back up UNDER the copy, and its top dissolves rather than butting
+     into the lavender on a hard line. Two separate things are being solved and it is worth
+     keeping them apart: the stacking (copy in flow, picture after it) is what guarantees the
+     button can never land on the puppy again whatever the headline does; the negative margin
+     plus the fade is purely how the two meet. So the seam is gone without going back to a
+     hand-computed height.
+     The whole 4:5 frame is used here, not a crop: its own empty top third is what tucks behind
+     the copy, and that third is the same pale lavender as the card, so there is nothing to
+     hide — the gradient is insurance for a crop that shifts, not a bar over the picture. */
+  /* `align-self:stretch`, not `width:auto`. The card is a column flex container with
+     align-items:flex-start, so an auto-width item shrink-wraps its content — and its content is
+     an `img` sized `width:100%`, which is circular: until the photograph has actually loaded
+     the span measures 0 and the hero collapses to the height of its copy. Stretch gives the
+     span the card's width outright, so the layout is the same before the image arrives, after
+     it arrives, and if it never arrives at all. */
+  .promo .art.photo{position:relative;inset:auto;order:9;align-self:stretch;width:auto;height:auto;
+    z-index:0;margin:-120px -24px 0}
+  .promo .art.photo img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;
     object-position:center bottom}
+  .promo .art.photo::after{content:"";position:absolute;inset:0 0 auto 0;height:230px;
+    pointer-events:none;
+    background:linear-gradient(to bottom,var(--lav) 0%,rgba(233,231,245,.92) 38%,rgba(233,231,245,0) 100%)}
   /* Vertical composition needs no mirroring: the quiet half is the top in both directions. */
   [dir="rtl"] .promo .art.photo{transform:none}
   .promo:has(.art.photo) h1{font-size:clamp(30px,8.2vw,40px)}
