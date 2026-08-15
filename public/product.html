@@ -104,7 +104,7 @@
       <div>
         ${p.brand || cat ? `<div class="brand">${esc([p.brand, cat ? catName(cat) : ""].filter(Boolean).join(" · "))}</div>` : ""}
         <h1>${esc(nameOf(p))}</h1>
-        <div class="price">${pr.sale != null ? `<s>${money(pr.base)}</s>` : ""}${money(pr.now)}</div>
+        <div class="price">${pr.sale != null ? `<s dir="ltr">${money(pr.base)}</s>` : ""}<span dir="ltr">${money(pr.now)}</span></div>
         ${stockLine}
         ${optHtml}
         <div class="qtyrow">

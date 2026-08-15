@@ -351,6 +351,7 @@ async function doLogin() {
     if (!r.ok) throw 0;
     $("#login-err").style.display = "none";
     showShell();
+    checkSync();
   } catch { $("#login-err").style.display = "block"; }
 }
 $("#logout").onclick = async (e) => {

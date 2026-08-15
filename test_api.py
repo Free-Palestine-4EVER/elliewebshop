@@ -10,20 +10,25 @@ import json, os, urllib.request, urllib.error, base64, sys, re
 
 BASE = "http://localhost:5179"
 COOKIE = {"v": ""}
+GATE = {"v": ""}          # the pre-launch invite cookie; see `_gate_free()` in server.py
 PASS_COUNT = {"n": 0}
+INVITE_CODE = os.environ.get("ELLIE_INVITE_CODE", "LOOM-2299")
 
-def req(method, path, body=None, expect=200, admin=False):
+def req(method, path, body=None, expect=200, admin=False, gated=True):
     data = json.dumps(body).encode() if body is not None else None
     r = urllib.request.Request(BASE + path, data=data, method=method)
     r.add_header("Content-Type", "application/json")
-    if admin and COOKIE["v"]:
-        r.add_header("Cookie", COOKIE["v"])
+    # Every request carries the invite cookie unless a test is deliberately checking the door:
+    # the whole storefront answers 403 / the coming-soon page without it.
+    jar = [c for c in (GATE["v"] if gated else "", COOKIE["v"] if admin else "") if c]
+    if jar:
+        r.add_header("Cookie", "; ".join(jar))
     try:
         resp = urllib.request.urlopen(r)
         code = resp.status
         raw = resp.read().decode()
         setc = resp.headers.get("Set-Cookie", "")
-        if setc:
+        if setc and not setc.startswith("ae_invite="):
             COOKIE["v"] = setc.split(";")[0]
     except urllib.error.HTTPError as e:
         code = e.code
@@ -37,6 +42,28 @@ def req(method, path, body=None, expect=200, admin=False):
 def ok(name):
     PASS_COUNT["n"] += 1
     print("  ✓", name)
+
+# ---------- pre-launch gate ----------
+# The shop is closed to the public, so this has to pass before anything else can be tested at
+# all — and it is worth asserting rather than assuming: a gate that quietly stopped gating
+# would otherwise look exactly like a green suite.
+req("GET", "/api/store", expect=403, gated=False)
+ok("public API is refused without an invitation")
+
+doorway = req("GET", "/", expect=200, gated=False)
+assert "coming-soon" in doorway or "Invitation code" in doorway, "uninvited GET / is not the door"
+ok("uninvited page request is answered with the coming-soon door")
+
+req("POST", "/api/invite", {"code": "not-the-code"}, expect=403, gated=False)
+ok("wrong invitation code is refused")
+
+_r = urllib.request.Request(BASE + "/api/invite", data=json.dumps({"code": INVITE_CODE}).encode(),
+                            method="POST")
+_r.add_header("Content-Type", "application/json")
+_resp = urllib.request.urlopen(_r)
+GATE["v"] = _resp.headers.get("Set-Cookie", "").split(";")[0]
+assert GATE["v"].startswith("ae_invite="), "invitation did not set the gate cookie"
+ok("correct invitation code opens the door")
 
 # ---------- public: catalog invariants (NOT hardcoded counts) ----------
 store = req("GET", "/api/store")

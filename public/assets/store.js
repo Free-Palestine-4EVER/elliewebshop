@@ -112,7 +112,7 @@
         <div class="nav-actions">
           <button class="chip" id="lang-toggle">${t("lang")}</button>
           <a class="chip" href="/track.html">📦 <span class="hide-sm">${t("track")}</span></a>
-          <a class="chip cart" href="/cart.html">🛒 ${t("cart")} <span class="n">${cartCount()}</span></a>
+          <a class="chip cart" href="/cart.html">🛒 <span class="hide-sm">${t("cart")}</span> <span class="n">${cartCount()}</span></a>
         </div>
       </div>
       <nav class="catbar" id="catbar"></nav>`;
@@ -361,6 +361,23 @@
     </div>`;
   }
 
+  // ---------- floating WhatsApp: stand down while a field is being filled ----------
+  // Same corner problem the mega menu already solves (body.mega-open), applied to any text
+  // field on any page. Fixed-position buttons live in the same viewport corner regardless of
+  // scroll position, so a form whose fields happen to scroll near that corner (the checkout
+  // form on cart.html is the case that matters: it is the buying flow) would otherwise sit
+  // under the button rather than reachable. Capture phase because focus/blur do not bubble.
+  document.addEventListener("focusin", (e) => {
+    if (e.target && e.target.matches && e.target.matches("input, textarea, select")) {
+      document.body.classList.add("field-focus");
+    }
+  }, true);
+  document.addEventListener("focusout", (e) => {
+    if (e.target && e.target.matches && e.target.matches("input, textarea, select")) {
+      document.body.classList.remove("field-focus");
+    }
+  }, true);
+
   // ---------- broken decorative images ----------
   // Every photograph on this page is client-editable, which means every one of them can end up
   // pointing at a file that was renamed or deleted. A broken-image icon in the middle of a
@@ -419,6 +436,40 @@
         setTimeout(() => a.classList.remove("greet"), 5200);
       }, 2200);
     }
+
+    // Collision guard. A viewport-fixed button lives in the same corner no matter what has
+    // scrolled underneath it, and on a short page that corner is wherever the layout happens
+    // to end — a product page's <h1> on a tall hero photo, a form field mid-checkout. The
+    // field-focus rule above handles the moment someone is actively typing; this handles the
+    // rest by actually measuring: on every scroll/resize, check whether the button's own box
+    // overlaps a heading or a form control anywhere in the viewport, and step aside if it does.
+    // Deliberately not h3+ (product-card titles repeat dozens of times per grid and would keep
+    // the button flickering) — h1/h2 are the page and section titles, which is what "heading"
+    // means for a button that must stay reachable rather than permanently hidden.
+    const GUARD_SEL = "h1,h2,label,input,textarea,select";
+    let guardTick = false;
+    function checkCollision() {
+      guardTick = false;
+      const r = a.getBoundingClientRect();
+      if (!r.width) return;
+      let hit = false;
+      const vh = window.innerHeight;
+      document.querySelectorAll(GUARD_SEL).forEach((el) => {
+        if (hit) return;
+        const er = el.getBoundingClientRect();
+        if (er.bottom < 0 || er.top > vh || !er.width) return;
+        if (er.left < r.right && er.right > r.left && er.top < r.bottom && er.bottom > r.top) hit = true;
+      });
+      a.classList.toggle("wa-collide", hit);
+    }
+    function queueCheck() {
+      if (guardTick) return;
+      guardTick = true;
+      requestAnimationFrame(checkCollision);
+    }
+    window.addEventListener("scroll", queueCheck, { passive: true });
+    window.addEventListener("resize", queueCheck);
+    queueCheck();
   }
 
   // ---------- product card ----------
@@ -427,7 +478,10 @@
     if (stockOf(p) <= 0) return `<span class="b out">${t("out")}</span>`;
     if (pr.sale != null) {
       const pct = Math.round((1 - pr.now / pr.base) * 100);
-      return `<span class="b sale">−${pct}%</span>`;
+      // dir="ltr" for the same reason the prices and the phone numbers carry it: the minus is a
+      // bidi-neutral character, so in an Arabic paragraph "−17%" reorders to "17%−" and the sign
+      // lands on the wrong end of the number. Same class of bug, same fix.
+      return `<span class="b sale" dir="ltr">−${pct}%</span>`;
     }
     if ((p.badge || "").toLowerCase() === "bestseller") return `<span class="b best">${t("bestseller")}</span>`;
     if ((p.badge || "").toLowerCase() === "new") return `<span class="b new">${t("new_b")}</span>`;
@@ -497,6 +551,10 @@
     const cat = (store.categories || []).find((c) => c.id === p.categoryId);
     const soldOut = stockOf(p) <= 0;
     const meta = [p.brand, cat ? catName(cat) : ""].filter(Boolean).join(" · ");
+    // Same reasoning as the footer's phone numbers: a price ("38 JD", or a struck "38 JD"
+    // next to a sale "32 JD") is a left-to-right sequence even inside Arabic. Without an
+    // explicit dir the bidi algorithm can reorder/merge the two adjacent numbers, which read
+    // as a garbled range rather than two prices.
     return `
     <a class="card" href="/product.html?id=${p.id}">
       <div class="img">${badgeFor(p)}${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(nameOf(p))}">` : fallbackArt(p)}</div>
@@ -504,7 +562,7 @@
         <h3>${esc(nameOf(p))}</h3>
         <div class="m">${esc(meta)}</div>
         <div class="prow">
-          <span class="price">${pr.sale != null ? `<s>${money(pr.base)}</s>` : ""}${money(pr.now)}</span>
+          <span class="price">${pr.sale != null ? `<s dir="ltr">${money(pr.base)}</s>` : ""}<span dir="ltr">${money(pr.now)}</span></span>
           <button class="add" data-add="${p.id}" ${soldOut ? "disabled" : ""} aria-label="${t("add")}">+</button>
         </div>
       </div>

@@ -316,25 +316,59 @@ header.site{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:
 
 /* strip */
 /* Same treatment as the footer and for the same reason: this was a flat dark rectangle whose
-   entire right half was empty. The photograph fills it; the gradient layered above it in the
-   same background shorthand keeps the copy readable without a separate scrim element. */
+   entire right half was empty. The element carries the flat colour and the readability gradient;
+   the photograph itself lives on ::after so it can be masked — see the note on that rule. */
 .strip{margin:34px 4vw 0;border-radius:18px;padding:30px 32px;display:flex;justify-content:space-between;
-  align-items:center;gap:18px;color:#fff;flex-wrap:wrap;position:relative;overflow:hidden;min-height:158px;
+  align-items:center;gap:18px;color:#fff;flex-wrap:wrap;position:relative;overflow:hidden;min-height:210px;
   background-color:var(--ink);
-  background-image:linear-gradient(to right,var(--ink) 0%,rgba(42,35,51,.94) 38%,rgba(42,35,51,.5) 64%,rgba(42,35,51,.12) 100%),
-                   var(--art-strip,url("/assets/brand/wool/strip-wide-v2.jpg"));
-  background-size:auto,cover;background-position:center,center right;background-repeat:no-repeat}
+  background-image:linear-gradient(to right,var(--ink) 0%,rgba(42,35,51,.94) 38%,rgba(42,35,51,.5) 64%,rgba(42,35,51,.12) 100%);
+  background-repeat:no-repeat}
+
+/* The photo moved off the element's own background and onto ::after so it can carry a MASK.
+   Why: the art is 2.36:1 and this band is far wider than that, so `cover` scaled it to the
+   band's full width and threw away ~70% of its height — exactly where the dog's head is.
+   Sizing by height (`auto 100%`) shows the whole animal, but then the image simply ENDS
+   partway across the band and left a hard vertical seam, because the dark gradient above it
+   was written for a full-bleed image. A background layer cannot be masked on its own, so the
+   photo gets its own element and fades in from the copy side, the same technique `.bundle img`
+   already uses. The element keeps the flat --ink colour, so if the photo 404s (every one of
+   these paths is client-editable) the band is the plain dark rectangle it was designed around. */
+/* The box is sized to the ARTWORK'S OWN ASPECT, not stretched across the band, and that is the
+   whole trick. Spanning the band and masking across it leaves the image's left edge sitting
+   wherever it happens to land — at 1440 that was ~62% across, where the mask had already reached
+   ~65% opacity, so the edge stayed visible as a seam at two-thirds strength. Matching the box to
+   the image means the mask's 0% IS the image's own left edge, so it always fades in from nothing
+   no matter how wide the band gets. `cover` cannot crop anything here because the box and the
+   image are the same shape. */
+.strip::after{content:"";position:absolute;inset-block:0;inset-inline-end:0;z-index:0;
+  pointer-events:none;height:100%;width:auto;aspect-ratio:2000/848;
+  background-image:var(--art-strip,url("/assets/brand/wool/strip-wide-v2.jpg"));
+  background-size:cover;background-position:center;background-repeat:no-repeat;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 55%);
+  mask-image:linear-gradient(to right,transparent 0,#000 55%)}
+[dir="rtl"] .strip::after{
+  -webkit-mask-image:linear-gradient(to left,transparent 0,#000 55%);
+  mask-image:linear-gradient(to left,transparent 0,#000 55%)}
+/* Gradient only — the photo is on ::after and flips there. */
 [dir="rtl"] .strip{
-  background-image:linear-gradient(to left,var(--ink) 0%,rgba(42,35,51,.94) 38%,rgba(42,35,51,.5) 64%,rgba(42,35,51,.12) 100%),
-                   var(--art-strip,url("/assets/brand/wool/strip-wide-v2.jpg"));
-  background-position:center,center left}
+  background-image:linear-gradient(to left,var(--ink) 0%,rgba(42,35,51,.94) 38%,rgba(42,35,51,.5) 64%,rgba(42,35,51,.12) 100%)}
 .strip > div{position:relative;z-index:1;max-width:36ch}
 .strip .btn{position:relative;z-index:1}
 @media (max-width:700px){
   /* Below ~700px the copy would land on the dog, so it stacks and the photo sits beneath it. */
-  .strip{min-height:0;padding-bottom:132px;
-    background-image:linear-gradient(to bottom,var(--ink) 0%,rgba(42,35,51,.92) 52%,rgba(42,35,51,.3) 100%),
-                     var(--art-strip,url("/assets/brand/wool/strip-wide-v2.jpg"))}
+  .strip,[dir="rtl"] .strip{min-height:0;padding-bottom:132px;
+    background-image:linear-gradient(to bottom,var(--ink) 0%,rgba(42,35,51,.92) 52%,rgba(42,35,51,.3) 100%)}
+  /* The photo becomes a full-width band pinned to the BOTTOM, under the stacked copy, and fades
+     upward into it. Both the position and the mask are restated for LTR *and* RTL: the desktop
+     rules pin the photo to one inline edge, and inheriting `center left` into a `cover` crop on a
+     narrow phone keeps the plain-wall side of the frame and cuts the dog out of the picture
+     entirely — an RTL-only blank band. Centre it explicitly so neither direction can inherit an
+     edge alignment that crops the subject away. */
+  .strip::after,[dir="rtl"] .strip::after{
+    inset:auto 0 0 0;height:150px;width:auto;aspect-ratio:auto;
+    background-size:cover;background-position:center;
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 55%);
+    mask-image:linear-gradient(to bottom,transparent 0,#000 55%)}
 }
 .strip .t{font-size:20px;font-weight:800}
 .strip .t em{font-style:normal;color:var(--yellow)}
@@ -440,8 +474,16 @@ footer.site > *{position:relative;z-index:1}
    because the whole value of that mark is being recognised in a quarter second.
    ------------------------------------------------------------------------ */
 #wa-float{position:fixed;inset-block-end:20px;inset-inline-end:20px;z-index:60;
-  display:flex;align-items:center;gap:12px;flex-direction:row-reverse}
-[dir="rtl"] #wa-float{flex-direction:row}
+  display:flex;align-items:center;transition:opacity .2s ease,transform .2s ease}
+/* Stood down while a form field anywhere on the page is focused: fixed-position elements sit
+   in the same viewport corner no matter what has scrolled underneath them, so a form whose
+   fields pass through that corner (the checkout form on cart.html is the case that matters,
+   since it is the buying flow) needs the button out of the way rather than on top of the
+   field being typed into. Same idea as body.mega-open standing it down for the mega sheet. */
+body.field-focus #wa-float{opacity:0;pointer-events:none;transform:translateY(8px)}
+/* Measured, not guessed: store.js checks the button's own box against every heading/field
+   actually in the viewport on scroll/resize and sets this when they overlap. */
+#wa-float.wa-collide{opacity:0;pointer-events:none;transform:translateY(8px)}
 /* The button went through a photographic version first and it was wrong: a photograph shrunk
    to 62px is mud, and this control has one job that depends entirely on being read instantly.
    So the mark is drawn, not shot. What keeps it Ellie's rather than a stock plugin badge is
@@ -472,7 +514,14 @@ footer.site > *{position:relative;z-index:1}
 #wa-float:active .wa-pad{transform:translateY(0) scale(.985)}
 #wa-float:focus-visible .wa-pad{outline:3px solid var(--oat);outline-offset:3px}
 
-.wa-bubble{background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:14px;
+/* Absolutely positioned above the pad rather than laid out beside it in flex flow. Two reasons:
+   (1) as a flex sibling with opacity:0 it still reserved its own width even while invisible,
+   which quietly inflated #wa-float's real (clickable) footprint to ~200px wide and let it sit
+   on top of page content nowhere near the visible paw circle; (2) popping the greeting upward,
+   away from the bottom viewport edge, keeps it clear of headings/inputs that sit low on short
+   pages, instead of sliding out sideways into whatever is next to the button. */
+.wa-bubble{position:absolute;inset-block-end:calc(100% + 12px);inset-inline-end:0;
+  background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:14px;
   padding:10px 14px;font-size:13px;font-weight:700;line-height:1.4;max-width:210px;
   box-shadow:0 10px 24px rgba(42,35,51,.16);
   opacity:0;transform:translateY(4px) scale(.96);transform-origin:100% 100%;pointer-events:none;
@@ -566,9 +615,12 @@ footer.site > *{position:relative;z-index:1}
 .panel h3{font-size:17px;font-weight:800;margin-bottom:14px}
 .sumline{display:flex;justify-content:space-between;font-size:14px;padding:7px 0;color:#42544a;font-weight:600}
 .sumline.total{border-top:1.5px solid var(--line);margin-top:8px;padding-top:14px;font-size:17px;font-weight:800;color:var(--ink)}
-.field{margin-bottom:12px}
+/* scroll-margin so a focused field never gets scrolled flush to the viewport edge (mobile
+   browsers auto-scroll a focused field into view above the keyboard) into the corner the
+   floating WhatsApp button lives in; matches the button's own footprint plus its inset. */
+.field{margin-bottom:12px;scroll-margin-block-end:96px}
 .field label{display:block;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:6px}
-.field input,.field textarea,.field select{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:11px 13px;font-size:14px;outline:none;background:#fff}
+.field input,.field textarea,.field select{width:100%;border:1.5px solid var(--line);border-radius:11px;padding:11px 13px;font-size:14px;outline:none;background:#fff;scroll-margin-block-end:96px}
 .field input:focus,.field textarea:focus{border-color:var(--green)}
 .payopt{display:flex;gap:10px;margin:6px 0 14px}
 .payopt button{flex:1;border:1.5px solid var(--line);border-radius:12px;padding:13px;font-size:13.5px;font-weight:800;background:#fff;text-align:center}
@@ -626,6 +678,28 @@ footer.site > *{position:relative;z-index:1}
   .nav{flex-wrap:wrap}
   .search{order:3;flex-basis:100%}
 }
+
+/* On a phone the header was five stacked bands — announcement, logo, actions, search, categories
+   — and ate the whole first screen before a single product appeared. It keeps everything that
+   does work on a phone (the search field and the scrolling category bar) and sheds the width
+   that does not: the chip LABELS. `.hide-sm` drops the words "Track order" and "Cart" so both
+   become their emoji plus the live count, which is how a phone shop header reads anyway. The
+   links themselves are untouched — nothing here removes a destination, and "Track order" is in
+   the footer's Help column as well. */
+@media (max-width:760px){
+  /* Same fact, one line. It repeats verbatim in the trust strip a screen below. */
+  .announce{padding:7px 12px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav{gap:10px;padding:10px 4vw}
+  .logo{font-size:18px;gap:7px}
+  .logo img.brandmark{height:32px}
+  .nav-actions{gap:6px;font-size:13px}
+  .nav-actions .chip{padding:8px 11px;border-radius:9px}
+  .hide-sm{display:none}
+  .search{padding:0 5px 0 12px}
+  .search input{padding:9px 0;font-size:13.5px}
+  .search button{padding:6px 12px;font-size:12.5px}
+  .catbar{padding:9px 4vw;gap:17px;font-size:13px}
+}
 @media (max-width:560px){
   .side{grid-template-columns:1fr}
   .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
@@ -659,7 +733,12 @@ footer.site > *{position:relative;z-index:1}
 .bundle:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(42,35,51,.10)}
 /* The photo is faded into the card rather than cropped against a hard edge, so a kit with a
    photograph and a kit with only an emoji still read as the same family of card. */
-.bundle img{position:absolute;inset:0 0 0 auto;width:54%;height:100%;object-fit:cover;z-index:0;
+/* Logical, not physical, insets. `inset:0 0 0 auto` pinned the photo to the physical right in
+   BOTH directions, so in Arabic the text — which correctly moves to the right — landed on top of
+   the photograph while the left half of the card sat empty. The RTL mask rule immediately below
+   was already written for a mirrored layout; only the position was never flipped to match. */
+.bundle img{position:absolute;inset-block:0;inset-inline-end:0;inset-inline-start:auto;
+  width:54%;height:100%;object-fit:cover;z-index:0;
   -webkit-mask-image:linear-gradient(to right,transparent 0,#000 40%);
   mask-image:linear-gradient(to right,transparent 0,#000 40%)}
 [dir="rtl"] .bundle img{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 40%);

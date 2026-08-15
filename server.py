@@ -262,6 +262,50 @@ def admin_token():
     pc = s.get("adminPasscode", "maryam")
     return hashlib.sha256(("ana-elli-salt::" + pc).encode()).hexdigest()
 
+# ---------- pre-launch gate ----------
+#
+# The shop is not open to the public yet. Until a visitor posts the invitation code, every
+# storefront page is answered with `public/coming-soon.html` and every public API with 403, so
+# the catalogue, prices and settings never leave this process — unlike a gate drawn in the
+# browser, which can only hide a page whose data has already been sent.
+#
+# Deliberately NOT gated:
+#   * `/admin`, `/admin/*` and `/api/admin/*` — Maryam has to keep running the shop behind the
+#     door, and those already have their own passcode.
+#   * `/assets/*` and `/favicon.ico` — the door itself is built out of them.
+#   * `/api/invite` (the door handle) and `/api/contact` (public contact info, no catalogue).
+#
+# To open the shop to the public, set `gateOpen: true` in `data/settings.json` (or the admin's
+# settings API) — no code change and no redeploy. The code itself is overridable per shop via
+# `inviteCode`; the default below is the one that was handed out.
+
+DEFAULT_INVITE_CODE = "LOOM-2299"
+
+def _norm_code(value):
+    """Case- and separator-insensitive, so "loom 2299" and "loom-2299" are the same code."""
+    return re.sub(r"[^A-Z0-9]", "", str(value or "").upper())
+
+def invite_code():
+    return load("settings").get("inviteCode") or DEFAULT_INVITE_CODE
+
+def invite_token():
+    return hashlib.sha256(("ana-elli-gate::" + _norm_code(invite_code())).encode()).hexdigest()
+
+def gate_is_open():
+    """True once the shop is public. Absent key means the gate is SHUT — a settings file that
+    lost the key must not silently open the shop."""
+    return bool(load("settings").get("gateOpen", False))
+
+# Paths that answer normally even with the gate shut. `/admin` is matched with its own prefix
+# rule below rather than listed here, since it is a client-side router with arbitrary depth.
+GATE_FREE_EXACT = {"/api/invite", "/api/contact", "/favicon.ico", "/coming-soon.html"}
+
+def _gate_free(path):
+    return (path in GATE_FREE_EXACT
+            or path == "/admin" or path.startswith("/admin/")
+            or path.startswith("/api/admin/")
+            or path.startswith("/assets/"))
+
 # ---------- price / stock helpers ----------
 
 def effective_price(p, variant=None):
@@ -330,6 +374,38 @@ class Handler(BaseHTTPRequestHandler):
     def _deny(self):
         self._send(401, {"error": "unauthorized"})
 
+    # ----- pre-launch gate -----
+    def _is_invited(self):
+        if gate_is_open():
+            return True
+        # An admin who is already signed in is obviously invited — otherwise she would be locked
+        # out of her own storefront while checking her edits.
+        if self._is_admin():
+            return True
+        cookie = self.headers.get("Cookie", "")
+        m = re.search(r"ae_invite=([a-f0-9]{64})", cookie)
+        return bool(m and m.group(1) == invite_token())
+
+    def _invite_cookie(self):
+        # A year, so an invited person types the code once. Not HttpOnly-sensitive in the way a
+        # session is — it carries no identity — but there is no reason for scripts to read it.
+        return {"Set-Cookie": "ae_invite=%s; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly"
+                              % invite_token()}
+
+    def _serve_door(self):
+        """The coming-soon page, served in place of whatever was asked for. 200, not 403: this
+        IS the site right now, and a browser showing an error page is not a shop that is about
+        to open."""
+        fs = os.path.join(PUBLIC, "coming-soon.html")
+        try:
+            with open(fs, "rb") as f:
+                body = f.read()
+        except OSError:
+            # The door file is the one thing that must never fail closed-and-blank. If it is
+            # missing, say so in plain text rather than falling through to the shop.
+            return self._send(503, "Opening soon.", "text/plain; charset=utf-8")
+        self._send(200, body, "text/html; charset=utf-8")
+
     # ----- static -----
     def _serve_static(self, path):
         if path == "/":
@@ -379,6 +455,32 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         path, qs = u.path, parse_qs(u.query)
+
+        # `?code=…` on any page unlocks and reloads without the query, which is what makes an
+        # invite link shareable ("evorahome…/?code=LOOM-2299"). The code is compared here, on
+        # the server; it is never sent to the browser.
+        if not gate_is_open() and qs.get("code"):
+            if _norm_code(qs["code"][0]) == _norm_code(invite_code()):
+                clean = path or "/"
+                rest = {k: v for k, v in qs.items() if k != "code"}
+                if rest:
+                    clean += "?" + "&".join("%s=%s" % (k, v[0]) for k, v in rest.items())
+                h = self._invite_cookie()
+                h["Location"] = clean
+                return self._send(303, b"", "text/plain", h)
+
+        if not self._is_invited() and not _gate_free(path):
+            if path.startswith("/api/"):
+                return self._send(403, {"error": "not open yet"})
+            return self._serve_door()
+
+        if path == "/api/contact":
+            # The only thing the door is allowed to read: how to reach the shop. No catalogue,
+            # no prices, no settings blob.
+            s = load("settings")
+            return self._send(200, {"whatsapp": s.get("whatsapp", ""),
+                                    "phone": s.get("phone", ""),
+                                    "instagram": s.get("instagram", "")})
 
         if path == "/api/store":
             s = dict(load("settings"))
@@ -456,6 +558,18 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         body = self._json_body()
+
+        if path == "/api/invite":
+            # The door handle. The submitted code is compared here and only a hash of the
+            # correct code ever reaches the browser, so the code cannot be read out of the page.
+            if _norm_code(body.get("code")) == _norm_code(invite_code()):
+                return self._send(200, {"ok": True}, headers=self._invite_cookie())
+            return self._send(403, {"error": "wrong code"})
+
+        # Checkout is a public endpoint; an uninvited visitor must not be able to place an order
+        # against a shop that has not opened. PUT/PATCH/DELETE are admin-only already.
+        if not self._is_invited() and not _gate_free(path):
+            return self._send(403, {"error": "not open yet"})
 
         if path == "/api/admin/login":
             s = load("settings")
