@@ -243,25 +243,29 @@ header.site{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:
      body, button) runs to about 300px. Animals must begin below that, which needs the image to
      start below ~172px, which needs a card of ~600px. Anything shorter and the button sits on
      the puppy's face, which is what a 430px card actually did. */
-  .promo:has(.art.photo){min-height:600px;aspect-ratio:auto;justify-content:flex-start;padding:30px 24px}
-  /* `contain`, not `cover`, and this is the whole reason the phone hero works: the source is
-     4:5 and the card is 3:4, so cover fills the height and the animals' heads land under the
-     button. Contained, the entire frame is visible and the animals keep their headroom. The
-     seam this would normally create does not exist here because the photograph's own seamless
-     backdrop is the same pale lavender as the card, so the image simply dissolves into it.
-     Anchored to the bottom so the animals stay planted on the card's lower edge. */
-  .promo .art.photo img{object-fit:contain;object-position:center bottom}
+  /* The phone hero stacks for real now: the copy in normal flow, then the photograph as the
+     next block underneath it. It used to be an absolutely-positioned background with the card's
+     height hand-computed so the copy would clear the animals — 600px, derived from a headline
+     of a particular size in a particular language. That arithmetic is the bug: it was correct
+     when it was written and wrong the moment the display face changed, and it would be wrong
+     again for a longer Arabic headline, a client who writes three lines instead of two, or a
+     visitor with larger text. The button landed squarely on the puppy's face.
+     Nothing overlaps, so no height needs guessing and the scrim has nothing to protect. */
+  .promo:has(.art.photo){min-height:0;aspect-ratio:auto;justify-content:flex-start;
+    padding:30px 24px 0;overflow:hidden}
+  .promo:has(.art.photo)::before,[dir="rtl"] .promo:has(.art.photo)::before{display:none}
+  /* Full-bleed to the card's edges, and last in the flex order whatever the DOM order is. */
+  .promo .art.photo{position:relative;inset:auto;order:9;width:auto;height:auto;
+    margin:26px -24px 0}
+  /* Now that the copy sits above the photograph rather than on it, the source crop's empty top
+     third has no job left and reads as a dead band. Cropped from the bottom up: 6/5 of a 4:5
+     frame keeps the animals and the rug with headroom to spare and takes the emptiness out. */
+  .promo .art.photo img{width:100%;height:auto;aspect-ratio:6/5;object-fit:cover;
+    object-position:center bottom}
   /* Vertical composition needs no mirroring: the quiet half is the top in both directions. */
   [dir="rtl"] .promo .art.photo{transform:none}
-  .promo:has(.art.photo)::before,
-  [dir="rtl"] .promo:has(.art.photo)::before{
-    /* Stops follow the card, so they moved when the card grew to 600px. The copy ends around
-       the halfway mark, so the scrim holds solid to 40%, releases through 50%, and is fully
-       clear by 58%. Held at the old 46/58/82 it stayed opaque well into the photograph and
-       washed the puppy out to a ghost. */
-    background:linear-gradient(to bottom,var(--lav) 0%,var(--lav) 40%,rgba(233,231,245,.86) 50%,rgba(233,231,245,0) 58%)}
-  .promo:has(.art.photo) h1{font-size:clamp(26px,7.5vw,34px)}
-  .promo:has(.art.photo) p{max-width:30ch}
+  .promo:has(.art.photo) h1{font-size:clamp(30px,8.2vw,40px)}
+  .promo:has(.art.photo) p{max-width:32ch}
 }
 .side{display:grid;grid-template-rows:1fr 1fr;gap:20px}
 .mini{border-radius:20px;padding:24px;position:relative;overflow:hidden;display:block}
