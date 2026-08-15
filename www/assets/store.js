@@ -84,6 +84,20 @@
   }
 
   // ---------- chrome (header/footer) ----------
+  // 16px line icons, one stroke weight, currentColor. Deliberately tiny and boring: they are
+  // wayfinding, not decoration, and the photography is what carries the character here.
+  const ICON = {
+    cart: '<path d="M2.5 3h2l1.9 8.6a1.4 1.4 0 0 0 1.4 1.1h6.1a1.4 1.4 0 0 0 1.4-1.1L17 6.2H5.4"/><circle cx="8" cy="16.4" r="1.1"/><circle cx="14.4" cy="16.4" r="1.1"/>',
+    box: '<path d="M3.2 6.2 10 2.8l6.8 3.4v7.6L10 17.2l-6.8-3.4z"/><path d="M3.2 6.2 10 9.6l6.8-3.4M10 9.6v7.6"/>',
+    chat: '<path d="M17 9.4c0 3.3-3.1 6-7 6-.9 0-1.7-.1-2.5-.4L3.2 16.4l1.2-3.4A5.7 5.7 0 0 1 3 9.4c0-3.3 3.1-6 7-6s7 2.7 7 6z"/>',
+    spark: '<path d="M10 2.6c.4 2.7 1.3 4.2 3.4 5.1-2.1.9-3 2.4-3.4 5.1-.4-2.7-1.3-4.2-3.4-5.1 2.1-.9 3-2.4 3.4-5.1z"/><path d="M15.4 12.2c.2 1.4.7 2.1 1.8 2.6-1.1.5-1.6 1.2-1.8 2.6-.2-1.4-.7-2.1-1.8-2.6 1.1-.5 1.6-1.2 1.8-2.6z"/>',
+    phone: '<path d="M6.4 3.4 8 6.6 6.4 8.2a9.4 9.4 0 0 0 5.4 5.4l1.6-1.6 3.2 1.6v2.6c0 .6-.5 1-1.1 1C8.7 16.8 3.2 11.3 3.2 4.5c0-.6.4-1.1 1-1.1z"/>',
+  };
+  function icon(name, size) {
+    return `<svg class="ic" viewBox="0 0 20 20" width="${size || 17}" height="${size || 17}" aria-hidden="true" ` +
+           `fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${ICON[name]}</svg>`;
+  }
+
   function pawSvg(size, color) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}"><ellipse cx="12" cy="15" rx="6" ry="5"/><circle cx="5" cy="9" r="2.4"/><circle cx="10" cy="6" r="2.4"/><circle cx="14.5" cy="6" r="2.4"/><circle cx="19" cy="9" r="2.4"/></svg>`;
   }
@@ -113,8 +127,8 @@
         </form>
         <div class="nav-actions">
           <button class="chip" id="lang-toggle">${t("lang")}</button>
-          <a class="chip track" href="/track.html">📦 <span class="hide-sm">${t("track")}</span></a>
-          <a class="chip cart" href="/cart.html">🛒 <span class="hide-sm">${t("cart")}</span> <span class="n">${cartCount()}</span></a>
+          <a class="chip track" href="/track.html">${icon("box")}<span class="hide-sm">${t("track")}</span></a>
+          <a class="chip cart" href="/cart.html">${icon("cart")}<span class="hide-sm">${t("cart")}</span> <span class="n">${cartCount()}</span></a>
         </div>
       </div>
       <nav class="catbar" id="catbar"></nav>`;
@@ -261,7 +275,7 @@
 
         <div class="dr-body">
           <a class="dr-deals" href="/shop.html?sale=1">
-            <b>${esc(t("deals"))}</b><span>${esc(t("see_all"))}</span>
+            <b>${icon("spark", 18)}${esc(t("deals"))}</b><span>${esc(t("see_all"))}</span>
           </a>
 
           <h3>${esc(t("f_shop_h"))}</h3>
@@ -283,9 +297,9 @@
 
           <h3>${esc(t("f_help_h"))}</h3>
           <nav class="dr-links">
-            <a href="/track.html">📦 ${esc(t("track"))}</a>
-            <a href="/cart.html">🛒 ${esc(t("f_cart"))} <span class="dr-n">${cartCount()}</span></a>
-            <a href="/#faq">💬 ${esc(t("f_faq"))}</a>
+            <a href="/track.html">${icon("box")}${esc(t("track"))}</a>
+            <a href="/cart.html">${icon("cart")}${esc(t("f_cart"))} <span class="dr-n">${cartCount()}</span></a>
+            <a href="/#faq">${icon("chat")}${esc(t("f_faq"))}</a>
           </nav>
 
           <h3>${esc(t("menu_lang_h"))}</h3>

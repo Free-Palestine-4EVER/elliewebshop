@@ -50,7 +50,17 @@ def references():
     refs = set()
     for rel in HTML:
         refs |= set(re.findall(r'(?:src|href)="([^"]+)"', read(rel)))
-    refs |= set(re.findall(r'url\("([^"]+)"\)', read("www/assets/store.css")))
+    # store.css quotes its url()s; the self-hosted font sheet, which is generated from Google's
+    # own CSS, does not — and it is reached through an @import rather than a <link>, so neither
+    # the HTML scan nor a quoted-url scan would ever see 20 woff2 files. A font that is on disk
+    # but not in the index ships a shop that silently falls back to the system stack, which is
+    # precisely the look this typography exists to replace.
+    css = ["www/assets/store.css"]
+    css += [m if m.startswith("www/") else "www" + m
+            for m in re.findall(r'@import\s+"([^"]+)"', read("www/assets/store.css"))]
+    for rel in css:
+        refs |= set(re.findall(r'url\("?([^")]+)"?\)', read(rel)))
+        refs |= set(re.findall(r'@import\s+"([^"]+)"', read(rel)))
     for rel in JS:
         refs |= set(re.findall(r'"(/assets/[^"]+\.(?:jpg|png|webp|svg))"', read(rel)))
     for rel in JSON_DATA:

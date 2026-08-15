@@ -15,7 +15,7 @@
 window.ELLIE_COPY = {
     en: {
       search_ph: "Search food, toys, litter, treats…", search: "Search",
-      saved: "♡", cart: "Cart", deals: "🔥 Deals", new_in: "New in", all: "All",
+      saved: "♡", cart: "Cart", deals: "Deals", new_in: "New in", all: "All",
       shop: "Shop", track: "Track order", lang: "عربي",
       menu: "Menu", menu_close: "Close menu", menu_lang_h: "Language",
       hero_cta: "Shop the deals", shop_by: "Shop by companion", best: "Today's best sellers",
@@ -81,7 +81,7 @@ window.ELLIE_COPY = {
     },
     ar: {
       search_ph: "دوّر على أكل، ألعاب، رمل، مكافآت…", search: "بحث",
-      saved: "♡", cart: "السلة", deals: "🔥 العروض", new_in: "وصل حديثاً", all: "الكل",
+      saved: "♡", cart: "السلة", deals: "العروض", new_in: "وصل حديثاً", all: "الكل",
       shop: "المتجر", track: "تتبّع الطلب", lang: "English",
       menu: "القائمة", menu_close: "إغلاق القائمة", menu_lang_h: "اللغة",
       hero_cta: "تسوّق العروض", shop_by: "تسوّق حسب الصديق", best: "الأكثر مبيعاً اليوم",
