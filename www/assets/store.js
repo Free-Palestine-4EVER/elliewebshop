@@ -104,6 +104,8 @@
       header.innerHTML = `
       ${ann ? `<div class="announce">${ann}</div>` : ""}
       <div class="nav">
+        <button class="burger" id="burger" type="button" aria-label="${esc(t("menu"))}"
+                aria-expanded="false" aria-controls="drawer"><span></span><span></span><span></span></button>
         <a class="logo" href="/"><img class="brandmark" src="/assets/brand/ellie-mark.png" alt="">${esc(storeName)}</a>
         <form class="search" id="nav-search" action="/shop.html">
           <input name="q" placeholder="${t("search_ph")}" value="${esc(new URLSearchParams(location.search).get("q") || "")}">
@@ -111,7 +113,7 @@
         </form>
         <div class="nav-actions">
           <button class="chip" id="lang-toggle">${t("lang")}</button>
-          <a class="chip" href="/track.html">📦 <span class="hide-sm">${t("track")}</span></a>
+          <a class="chip track" href="/track.html">📦 <span class="hide-sm">${t("track")}</span></a>
           <a class="chip cart" href="/cart.html">🛒 <span class="hide-sm">${t("cart")}</span> <span class="n">${cartCount()}</span></a>
         </div>
       </div>
@@ -128,6 +130,7 @@
       }
       bar.innerHTML = html;
       buildMegaMenu(header, store);
+      buildDrawer(header, store, storeName, s);
       header.querySelector("#lang-toggle").onclick = () => {
         lang = isAr() ? "en" : "ar";
         localStorage.setItem("ae_lang", lang);
@@ -224,6 +227,110 @@
   // Desktop opens on hover with a short close delay so a diagonal mouse path to the panel does
   // not dismiss it. Touch has no hover, so there the first tap opens and a second tap on the
   // same category follows the link, which keeps the category page reachable.
+  // ---------- phone drawer ----------
+  // The phone header carries a logo, a search field, a cart and a scrolling category bar, and
+  // that is already the whole width of a phone — the language toggle and "Track order" had to
+  // come out of it. They live here instead, in a drawer that is only reachable (and only
+  // rendered as a control) under 760px, together with the full shelf list. Everything in it is
+  // live data, exactly like the footer: the categories are the real categories with their own
+  // photographs and product counts, and a contact row that has no number simply is not there.
+  //
+  // The mega menu stays what it is on desktop; this is the touch counterpart, so the two never
+  // fight: opening the drawer closes the mega panel and stands the WhatsApp button down.
+  function buildDrawer(header, store, storeName, s) {
+    const burger = header.querySelector("#burger");
+    if (!burger) return;
+
+    const byCat = {};
+    for (const p of store.products) (byCat[p.categoryId] = byCat[p.categoryId] || []).push(p);
+    const wa = (s.whatsapp || "").replace(/\D/g, "");
+    const tel = (s.phone || "").trim();
+    // "1 products" is the kind of small wrongness that makes a shop look unattended. Arabic
+    // uses the same word for both, which is why this is a key lookup and not an English "s".
+    const count = (n) => esc(String(n)) + " " + esc(t(n === 1 ? "result_one" : "results"));
+
+    const wrap = document.createElement("div");
+    wrap.className = "drawer-wrap";
+    wrap.innerHTML = `
+      <div class="drawer-scrim" id="drawer-scrim"></div>
+      <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="${esc(t("menu"))}">
+        <div class="dr-top">
+          <a class="logo" href="/"><img class="brandmark" src="/assets/brand/ellie-mark.png" alt="">${esc(storeName)}</a>
+          <button class="dr-x" id="drawer-close" type="button" aria-label="${esc(t("menu_close"))}">✕</button>
+        </div>
+
+        <div class="dr-body">
+          <a class="dr-deals" href="/shop.html?sale=1">
+            <b>${esc(t("deals"))}</b><span>${esc(t("see_all"))}</span>
+          </a>
+
+          <h3>${esc(t("f_shop_h"))}</h3>
+          <div class="dr-cats">
+            <a class="dr-cat all" href="/shop.html">
+              <span class="dc-art"><span class="em">🐾</span></span>
+              <span class="dc-t"><b>${esc(t("all"))}</b>
+                <span>${count(store.products.length)}</span></span>
+            </a>
+            ${store.categories.map((c) => `
+              <a class="dr-cat" href="/shop.html?cat=${esc(c.id)}">
+                <span class="dc-art">${c.image
+                  ? `<img src="${esc(c.image)}" alt="" loading="lazy">`
+                  : `<span class="em">${esc(c.emoji || "🐾")}</span>`}</span>
+                <span class="dc-t"><b>${esc(catName(c))}</b>
+                  <span>${count((byCat[c.id] || []).length)}</span></span>
+              </a>`).join("")}
+          </div>
+
+          <h3>${esc(t("f_help_h"))}</h3>
+          <nav class="dr-links">
+            <a href="/track.html">📦 ${esc(t("track"))}</a>
+            <a href="/cart.html">🛒 ${esc(t("f_cart"))} <span class="dr-n">${cartCount()}</span></a>
+            <a href="/#faq">💬 ${esc(t("f_faq"))}</a>
+          </nav>
+
+          <h3>${esc(t("menu_lang_h"))}</h3>
+          <button class="dr-lang" id="drawer-lang" type="button">${esc(t("lang"))}</button>
+
+          ${wa || tel ? `<h3>${esc(t("f_reach_h"))}</h3>` : ""}
+          ${wa ? `<a class="dr-wa" href="https://wa.me/${wa}" target="_blank" rel="noopener">${esc(t("subscribe_cta"))}</a>` : ""}
+          ${tel ? `<a class="dr-tel" href="tel:${esc(tel.replace(/\s/g, ""))}" dir="ltr">${esc(tel)}</a>` : ""}
+        </div>
+      </aside>`;
+    header.appendChild(wrap);
+
+    const drawer = wrap.querySelector("#drawer");
+    const scrim = wrap.querySelector("#drawer-scrim");
+
+    function setOpen(on) {
+      document.body.classList.toggle("drawer-open", on);
+      burger.setAttribute("aria-expanded", String(on));
+      drawer.classList.toggle("on", on);
+      scrim.classList.toggle("on", on);
+      // The drawer is a modal sheet: leaving the page scrollable behind it is the single thing
+      // that makes a phone menu feel broken.
+      document.body.style.overflow = on ? "hidden" : "";
+      if (on) drawer.querySelector("a, button").focus();
+      else burger.focus();
+    }
+
+    burger.addEventListener("click", () => setOpen(!drawer.classList.contains("on")));
+    scrim.addEventListener("click", () => setOpen(false));
+    wrap.querySelector("#drawer-close").addEventListener("click", () => setOpen(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && drawer.classList.contains("on")) setOpen(false);
+    });
+    wrap.querySelector("#drawer-lang").addEventListener("click", () => {
+      lang = isAr() ? "en" : "ar";
+      localStorage.setItem("ae_lang", lang);
+      location.reload();
+    });
+    // Rotating the phone into landscape can cross the 760px line with the drawer still open,
+    // where it has no styles and the body is left unscrollable.
+    window.addEventListener("resize", () => {
+      if (window.innerWidth > 760 && drawer.classList.contains("on")) setOpen(false);
+    });
+  }
+
   function buildMegaMenu(header, store) {
     const bar = header.querySelector("#catbar");
     if (!bar) return;

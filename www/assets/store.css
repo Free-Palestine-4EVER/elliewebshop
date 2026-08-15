@@ -481,6 +481,8 @@ footer.site > *{position:relative;z-index:1}
    since it is the buying flow) needs the button out of the way rather than on top of the
    field being typed into. Same idea as body.mega-open standing it down for the mega sheet. */
 body.field-focus #wa-float{opacity:0;pointer-events:none;transform:translateY(8px)}
+/* The drawer is a modal sheet; a floating button on top of its scrim is just a stray tap. */
+body.drawer-open #wa-float{opacity:0;pointer-events:none;transform:translateY(8px)}
 /* Measured, not guessed: store.js checks the button's own box against every heading/field
    actually in the viewport on scroll/resize and sets this when they overlap. */
 #wa-float.wa-collide{opacity:0;pointer-events:none;transform:translateY(8px)}
@@ -536,7 +538,19 @@ body.field-focus #wa-float{opacity:0;pointer-events:none;transform:translateY(8p
 #wa-float.greet .wa-ring{transform:rotate(120deg)}
 
 @media (max-width:560px){
-  #wa-float{inset-block-end:14px;inset-inline-end:14px}
+  /* Moved to the opposite bottom corner on a phone. The hero photograph is composed with its
+     animals on the trailing side, so a button parked there sat on the dog's face — the one part
+     of the picture doing the selling — on the very first screen. The leading side of that
+     photograph is deliberately empty (it is where the headline goes), so the button has the
+     whole corner to itself. Mirrors for free in Arabic: the property is logical, and so is the
+     photograph's own composition. */
+  #wa-float{inset-block-end:14px;inset-inline-start:14px;inset-inline-end:auto}
+  /* The greeting bubble hangs off the button's trailing edge by default, which puts it against
+     the viewport edge once the button moves to the leading corner — it wrapped to six words on
+     six lines. Flipped to hang off the leading edge instead, with room to actually read. */
+  .wa-bubble{inset-inline-start:0;inset-inline-end:auto;transform-origin:0 100%;
+    max-width:min(74vw,240px);width:max-content}
+  [dir="rtl"] .wa-bubble{transform-origin:100% 100%}
   footer.site{padding-bottom:92px}
   /* No hover on a phone, so the pill never opens and the circle is the whole control. */
   .wa-pad{width:56px;height:56px}
@@ -679,6 +693,65 @@ body.field-focus #wa-float{opacity:0;pointer-events:none;transform:translateY(8p
   .search{order:3;flex-basis:100%}
 }
 
+/* ---------- phone drawer (see buildDrawer() in store.js) ----------
+   Desktop has the mega menu; this is its touch counterpart, and the home for the two controls
+   the phone header had to give up (language, Track order). Hidden entirely above 760px — the
+   burger is `display:none` there, so the markup costs a desktop visitor nothing but bytes. */
+.burger{display:none;flex-direction:column;justify-content:center;gap:4px;width:38px;height:38px;
+  border:1.5px solid var(--line);border-radius:10px;background:var(--bg);flex:none;padding:0 9px}
+.burger span{display:block;height:2px;border-radius:2px;background:var(--ink);transition:transform .2s var(--e,ease),opacity .2s ease}
+.burger span:nth-child(1){width:100%}
+.burger span:nth-child(2){width:72%}
+.burger span:nth-child(3){width:100%}
+body.drawer-open .burger span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+body.drawer-open .burger span:nth-child(2){opacity:0}
+body.drawer-open .burger span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+
+.drawer-scrim{position:fixed;inset:0;z-index:70;background:rgba(42,35,51,.45);opacity:0;
+  pointer-events:none;transition:opacity .22s ease}
+.drawer-scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;inset-block:0;inset-inline-start:0;z-index:71;width:86vw;max-width:340px;
+  background:var(--bg);display:flex;flex-direction:column;overflow:hidden;
+  border-inline-end:1px solid var(--line);box-shadow:0 0 60px rgba(42,35,51,.3);
+  transform:translateX(-102%);transition:transform .26s cubic-bezier(.22,.61,.36,1);visibility:hidden}
+[dir="rtl"] .drawer{transform:translateX(102%)}
+.drawer.on{transform:none;visibility:visible}
+.dr-top{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:14px 16px;border-bottom:1px solid var(--line);background:var(--soft)}
+.dr-top .logo{font-size:18px}
+.dr-top .logo img.brandmark{height:34px}
+.dr-x{width:36px;height:36px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);
+  font-size:15px;line-height:1;flex:none}
+.dr-body{flex:1;overflow-y:auto;padding:14px 16px 26px;-webkit-overflow-scrolling:touch}
+.dr-body h3{font-size:11.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--mut);margin:20px 0 9px}
+[dir="rtl"] .dr-body h3{letter-spacing:0}
+.dr-deals{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--green-d);color:#fff;border-radius:13px;padding:13px 15px;font-size:14.5px;font-weight:800}
+.dr-deals span{font-size:12.5px;font-weight:600;color:var(--yellow)}
+.dr-cats{display:flex;flex-direction:column;gap:7px}
+.dr-cat{display:flex;align-items:center;gap:11px;border:1.5px solid var(--line);border-radius:13px;
+  padding:8px;background:var(--bg);transition:border-color .15s,transform .15s}
+.dr-cat:active{transform:scale(.99)}
+.dr-cat .dc-art{width:52px;height:52px;flex:none;border-radius:10px;overflow:hidden;background:var(--soft);
+  display:flex;align-items:center;justify-content:center}
+.dr-cat .dc-art img{width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.dr-cat .dc-art .em{font-size:22px}
+.dr-cat .dc-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dr-cat .dc-t b{font-size:14.5px;font-weight:700;letter-spacing:-.01em}
+.dr-cat .dc-t span{font-size:12px;color:var(--mut)}
+.dr-links{display:flex;flex-direction:column;gap:7px}
+.dr-links a{display:flex;align-items:center;gap:9px;border:1.5px solid var(--line);border-radius:12px;
+  padding:12px 14px;font-size:14.5px;font-weight:600}
+.dr-links .dr-n{margin-inline-start:auto;background:var(--tang);color:#fff;border-radius:99px;
+  min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:800;padding:0 6px}
+.dr-lang{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;
+  font-size:14.5px;font-weight:700;background:var(--bg);text-align:start}
+.dr-wa{display:block;text-align:center;background:var(--green);color:#fff;border-radius:12px;
+  padding:13px 14px;font-size:14.5px;font-weight:800}
+.dr-tel{display:block;text-align:center;margin-top:8px;font-size:14px;font-weight:700;color:var(--green-d)}
+
 /* On a phone the header was five stacked bands — announcement, logo, actions, search, categories
    — and ate the whole first screen before a single product appeared. It keeps everything that
    does work on a phone (the search field and the scrolling category bar) and sheds the width
@@ -689,11 +762,16 @@ body.field-focus #wa-float{opacity:0;pointer-events:none;transform:translateY(8p
 @media (max-width:760px){
   /* Same fact, one line. It repeats verbatim in the trust strip a screen below. */
   .announce{padding:7px 12px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .burger{display:flex}
   .nav{gap:10px;padding:10px 4vw}
   .logo{font-size:18px;gap:7px}
   .logo img.brandmark{height:32px}
   .nav-actions{gap:6px;font-size:13px}
   .nav-actions .chip{padding:8px 11px;border-radius:9px}
+  /* Both of these moved into the drawer. The cart is the one action that has to stay in the
+     header — it is the only place a shopper can see, at a glance, that the thing they just
+     tapped actually went in. */
+  .nav-actions #lang-toggle,.nav-actions .chip.track{display:none}
   .hide-sm{display:none}
   .search{padding:0 5px 0 12px}
   .search input{padding:9px 0;font-size:13.5px}
