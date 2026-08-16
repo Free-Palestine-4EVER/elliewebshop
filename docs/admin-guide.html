@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ellie — Store Admin Guide</title>
+<link rel="stylesheet" href="/assets/fonts.css">
+<style>
+  :root{
+    --lav:#E9E7F5; --lav-line:#DFDCEA; --plum:#6B5B7B; --plum-d:#33294A;
+    --apricot:#C08267; --oat:#DCCDB4; --paper:#FBFAFD; --red:#C0504A;
+    --ink:#2A2333; --mut:#7C7389;
+  }
+  @page { size: A4; margin: 14mm 13mm; }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:"IBM Plex Sans Arabic",-apple-system,Arial,sans-serif;
+    color:var(--ink); font-size:10.4pt; line-height:1.62; background:#fff;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.serif{font-family:"Markazi Text",Georgia,serif; font-weight:600; letter-spacing:-.01em}
+
+  /* ---- cover ---- */
+  .cover{
+    background:var(--lav); border-radius:16px; padding:26px 28px 24px;
+    margin-bottom:20px; border:1px solid var(--lav-line);
+  }
+  .brand{display:flex; align-items:center; gap:12px; margin-bottom:16px}
+  .brand img{height:42px;width:auto}
+  .brand .n{font-family:"Markazi Text",serif;font-size:23pt;font-weight:600;line-height:1}
+  h1{font-size:29pt; line-height:1.05; margin-bottom:6px}
+  h1 .ar{display:block; font-size:23pt; color:var(--plum); margin-top:2px}
+  .cover p{color:var(--plum-d); max-width:62ch; font-size:10pt}
+
+  /* ---- credentials ---- */
+  .creds{
+    display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:16px 0 4px;
+  }
+  .cred{
+    background:#fff; border:1.5px solid var(--plum); border-radius:12px; padding:12px 14px;
+  }
+  .cred .k{
+    font-size:7.6pt; letter-spacing:.10em; text-transform:uppercase;
+    color:var(--plum); font-weight:600; margin-bottom:5px;
+  }
+  .cred .v{
+    font-family:"Markazi Text",serif; font-size:16pt; font-weight:600;
+    color:var(--ink); word-break:break-all; line-height:1.15;
+  }
+  .cred .fill{
+    display:block; border-bottom:1.5px dashed var(--plum); height:20px; margin-top:2px;
+  }
+  .cred .note{font-size:8pt;color:var(--mut);margin-top:4px}
+
+  /* ---- sections ---- */
+  section{margin:20px 0; break-inside:avoid}
+  h2{
+    font-size:16pt; color:var(--plum-d); margin-bottom:3px;
+    padding-bottom:5px; border-bottom:1.5px solid var(--lav-line);
+    display:flex; align-items:baseline; justify-content:space-between; gap:14px;
+  }
+  h2 .ar{font-size:14pt; color:var(--plum); direction:rtl}
+  .lede{color:var(--mut); font-size:9.4pt; margin:7px 0 10px}
+
+  ol,ul{margin:0 0 0 17px}
+  li{margin-bottom:6px}
+  li .ar{display:block; direction:rtl; text-align:right; color:var(--plum-d); font-size:9.6pt; margin-top:1px}
+
+  /* ---- the sidebar map ---- */
+  .map{display:grid; grid-template-columns:1fr 1fr; gap:8px 16px; margin-top:4px}
+  .row{
+    display:grid; grid-template-columns:auto 1fr; gap:9px; align-items:start;
+    background:var(--paper); border:1px solid var(--lav-line); border-radius:10px; padding:8px 10px;
+  }
+  .row .e{font-size:13pt; line-height:1.15}
+  .row b{display:block; font-size:9.6pt; font-weight:600}
+  .row span{display:block; font-size:8.6pt; color:var(--mut); line-height:1.45}
+  .row .ar{display:block; font-size:8.6pt; color:var(--plum); direction:rtl; text-align:right; margin-top:2px}
+
+  /* ---- flow ---- */
+  .flow{display:flex; gap:7px; margin:10px 0 6px; flex-wrap:wrap}
+  .step{
+    flex:1 1 0; min-width:110px; background:var(--lav); border-radius:11px; padding:9px 11px;
+  }
+  .step b{display:block; font-family:"Markazi Text",serif; font-size:12.5pt; font-weight:600}
+  .step .ar{display:block; direction:rtl; text-align:right; font-size:9pt; color:var(--plum-d)}
+  .step span{display:block; font-size:8.5pt; color:var(--plum-d); margin-top:3px; line-height:1.45}
+
+  /* ---- callouts ---- */
+  .warn{
+    background:#FBF0EE; border-inline-start:4px solid var(--red); border-radius:0 11px 11px 0;
+    padding:11px 14px; margin:10px 0;
+  }
+  .warn b{color:var(--red); font-size:9.8pt}
+  .warn .ar{display:block; direction:rtl; text-align:right; margin-top:4px; color:#8E3B36; font-size:9.4pt}
+  .tip{
+    background:#F4F1E8; border-inline-start:4px solid var(--oat); border-radius:0 11px 11px 0;
+    padding:11px 14px; margin:10px 0;
+  }
+  .tip .ar{display:block; direction:rtl; text-align:right; margin-top:4px; color:#6B5A3C; font-size:9.4pt}
+
+  .foot{
+    margin-top:22px; padding-top:11px; border-top:1.5px solid var(--lav-line);
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:8.4pt; color:var(--mut);
+  }
+  .pagebreak{break-before:page}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="brand">
+    <img src="/assets/brand/ellie-mark.png" alt="">
+    <span class="n">Ellie</span>
+  </div>
+  <h1>Your shop dashboard
+    <span class="ar">لوحة تحكم متجرك</span>
+  </h1>
+  <p>Everything in the shop — products, prices, orders, photos and even the words on the
+    page — is yours to change from here. You do not need anyone's help, and you cannot break
+    the shop from this dashboard.</p>
+
+  <div class="creds">
+    <div class="cred">
+      <div class="k">Open this link · افتحي هذا الرابط</div>
+      <div class="v"><span class="fill"></span></div>
+      <div class="note">Save it to your phone's home screen.</div>
+    </div>
+    <div class="cred">
+      <div class="k">Passcode · الرمز السري</div>
+      <div class="v"><span class="fill"></span></div>
+      <div class="note">Do not share it. You can change it in Settings.</div>
+    </div>
+  </div>
+</div>
+
+<section>
+  <h2>Getting in <span class="ar">الدخول</span></h2>
+  <ol>
+    <li>Open the link above in any browser — phone or computer.
+      <span class="ar">افتحي الرابط أعلاه من أي متصفّح، على الموبايل أو الكمبيوتر.</span></li>
+    <li>Type the passcode and press <b>Open dashboard</b>. That is the whole login.
+      <span class="ar">اكتبي الرمز السري واضغطي «Open dashboard». هذا كل تسجيل الدخول.</span></li>
+    <li>On a phone, choose <b>Add to Home Screen</b> from the browser menu. It then opens like
+      a normal app, and it remembers you.
+      <span class="ar">على الموبايل، اختاري «إضافة إلى الشاشة الرئيسية» من قائمة المتصفح. بعدها تفتح مثل أي تطبيق وتتذكّرك.</span></li>
+  </ol>
+  <div class="tip">
+    You stay signed in for about half a day, then it asks for the passcode again. That is on
+    purpose, in case the phone is left somewhere.
+    <span class="ar">تبقين مسجّلة الدخول نحو نصف يوم، بعدها يطلب الرمز من جديد. هذا مقصود، تحسّباً لنسيان الهاتف في مكان ما.</span>
+  </div>
+</section>
+
+<section>
+  <h2>What each section does <span class="ar">أقسام اللوحة</span></h2>
+  <p class="lede">The menu on the left. Seven places, and you will use the first two daily.</p>
+  <div class="map">
+    <div class="row"><span class="e">📊</span><span>
+      <b>Dashboard</b>
+      <span>Today's orders and money, and anything running low on stock.</span>
+      <span class="ar">طلبات اليوم والمبيعات، والأصناف التي أوشكت على النفاد.</span>
+    </span></div>
+    <div class="row"><span class="e">📦</span><span>
+      <b>Orders</b>
+      <span>Every order, the customer's phone and address, and the buttons that move it along.</span>
+      <span class="ar">كل الطلبات، مع رقم الزبون وعنوانه، وأزرار تغيير حالة الطلب.</span>
+    </span></div>
+    <div class="row"><span class="e">🏷</span><span>
+      <b>Products</b>
+      <span>Add, edit, hide. Prices, sale prices, stock counts, photos, sizes and colours.</span>
+      <span class="ar">إضافة وتعديل وإخفاء. الأسعار والتخفيضات والكميات والصور والمقاسات والألوان.</span>
+    </span></div>
+    <div class="row"><span class="e">🗂</span><span>
+      <b>Categories</b>
+      <span>The shelves: Dogs, Cats, Birds and the rest. Rename them or add your own.</span>
+      <span class="ar">الأقسام: كلاب، قطط، طيور وغيرها. غيّري أسماءها أو أضيفي أقساماً جديدة.</span>
+    </span></div>
+    <div class="row"><span class="e">🎨</span><span>
+      <b>Appearance</b>
+      <span>The big homepage photos, the banners, and the pictures beside each section.</span>
+      <span class="ar">صور الصفحة الرئيسية والبانرات والصور بجانب كل قسم.</span>
+    </span></div>
+    <div class="row"><span class="e">📝</span><span>
+      <b>Content</b>
+      <span>Every sentence on the shop, in English and Arabic. Clear a box to restore the original.</span>
+      <span class="ar">كل جملة في الموقع، بالعربي والإنجليزي. أفرغي الخانة لتعود الجملة الأصلية.</span>
+    </span></div>
+    <div class="row"><span class="e">⚙️</span><span>
+      <b>Settings</b>
+      <span>Shop name, WhatsApp, phone, Instagram, delivery fee, free-delivery amount, passcode.</span>
+      <span class="ar">اسم المتجر والواتساب والهاتف وإنستغرام وأجرة التوصيل وحد التوصيل المجاني والرمز السري.</span>
+    </span></div>
+    <div class="row"><span class="e">↗</span><span>
+      <b>View store</b>
+      <span>Opens the shop as a customer sees it. Check your change here after saving.</span>
+      <span class="ar">يفتح المتجر كما يراه الزبون. تأكّدي من تعديلك هنا بعد الحفظ.</span>
+    </span></div>
+  </div>
+</section>
+
+<section>
+  <h2>An order, start to finish <span class="ar">مسار الطلب</span></h2>
+  <p class="lede">Open <b>Orders</b>, tap the order, and press the button for where it is now.</p>
+  <div class="flow">
+    <div class="step">
+      <b>Order received</b><span class="ar">استلمنا الطلب</span>
+      <span>It just arrived. Call the customer to confirm before you pack.</span>
+    </div>
+    <div class="step">
+      <b>Being prepared</b><span class="ar">قيد التجهيز</span>
+      <span>You called, it is correct, you are packing it.</span>
+    </div>
+    <div class="step">
+      <b>Delivered</b><span class="ar">تم التوصيل</span>
+      <span>It reached the door and you were paid.</span>
+    </div>
+    <div class="step" style="background:#FBF0EE">
+      <b>Cancelled</b><span class="ar">ملغي</span>
+      <span>Only if it is not happening. Stock is not returned automatically.</span>
+    </div>
+  </div>
+  <div class="tip">
+    The customer sees these steps on the shop's <b>Track order</b> page using their order number
+    and phone. Pressing the button is what updates them, so press it as it happens.
+    <span class="ar">يرى الزبون هذه المراحل في صفحة «تتبّع الطلب» برقم طلبه ورقم هاتفه. الضغط على الزر هو ما يحدّثها له، فاضغطيه وقت حدوثه فعلاً.</span>
+  </div>
+</section>
+
+<section class="pagebreak">
+  <h2>Adding a product <span class="ar">إضافة منتج</span></h2>
+  <ol>
+    <li>Go to <b>Products</b> and press <b>+ Add product</b>.
+      <span class="ar">من «Products» اضغطي «+ Add product».</span></li>
+    <li>Fill the name and description in <b>both</b> English and Arabic. Whatever you leave empty
+      shows in the other language to everyone.
+      <span class="ar">اكتبي الاسم والوصف بالعربي والإنجليزي معاً. أي خانة تتركينها فارغة ستظهر باللغة الأخرى للجميع.</span></li>
+    <li>Set the price in JD, and the stock count. Leave <b>sale price</b> empty if there is no offer.
+      <span class="ar">حدّدي السعر بالدينار والكمية المتوفرة. اتركي «سعر التخفيض» فارغاً إن لم يكن هناك عرض.</span></li>
+    <li>Upload the photo. Shoot on a plain light background — it will sit next to the existing
+      photos, so keep them looking like one shop.
+      <span class="ar">ارفعي الصورة. صوّري على خلفية فاتحة وسادة، لأنها ستظهر بجانب الصور الحالية ويجب أن يبدو المتجر متناسقاً.</span></li>
+    <li>Only if it comes in sizes or colours: add an option (for example <i>Size</i>) with its
+      values, then set price and stock for each one.
+      <span class="ar">فقط إذا كان المنتج بمقاسات أو ألوان: أضيفي خياراً (مثل «المقاس») وقيمه، ثم حدّدي السعر والكمية لكل واحد.</span></li>
+    <li>Save, then open <b>View store</b> and look at it.
+      <span class="ar">احفظي، ثم افتحي «View store» وشاهديه.</span></li>
+  </ol>
+  <div class="tip">
+    A discount badge appears by itself when you set a sale price. You never type the percentage.
+    <span class="ar">شارة التخفيض تظهر تلقائياً عند وضع سعر تخفيض. لا داعي لكتابة النسبة أبداً.</span>
+  </div>
+</section>
+
+<section>
+  <h2>Three things to be careful with <span class="ar">ثلاثة أمور احذري منها</span></h2>
+
+  <div class="warn">
+    <b>Do not delete the {n} inside a sentence.</b>
+    In <b>Content</b>, a few sentences contain <b>{n}</b> or <b>{total}</b> — for example
+    "Free delivery over {n} JD". That symbol is where the real number appears. Delete it and the
+    number disappears from the shop. The dashboard will refuse to save it, so nothing is lost.
+    <span class="ar">لا تحذفي الرمز {n} من داخل الجملة. في قسم «Content» تحتوي بعض الجمل على {n} أو {total}، مثل «توصيل مجاني فوق {n} دينار». هذا الرمز هو مكان الرقم الحقيقي، وحذفه يخفي الرقم من الموقع. اللوحة سترفض الحفظ، فلا شيء يضيع.</span>
+  </div>
+
+  <div class="warn">
+    <b>Cancelling an order does not put the stock back.</b>
+    The items were subtracted when the order was placed. If you cancel, open the product and
+    correct its stock number yourself.
+    <span class="ar">إلغاء الطلب لا يُرجع الكمية للمخزون. الأصناف خُصمت وقت الطلب، فإذا ألغيتِ الطلب افتحي المنتج وصحّحي كميته بنفسك.</span>
+  </div>
+
+  <div class="warn">
+    <b>Change the passcode, and keep it to yourself.</b>
+    Anyone with the link and the passcode can change your prices and read your customers' phone
+    numbers and addresses. Change it in <b>Settings</b> before you share the shop with anyone.
+    <span class="ar">غيّري الرمز السري واحتفظي به لنفسك. أي شخص يملك الرابط والرمز يستطيع تغيير أسعارك وقراءة أرقام زبائنك وعناوينهم. غيّريه من «Settings» قبل مشاركة المتجر مع أي أحد.</span>
+  </div>
+</section>
+
+<section>
+  <h2>If something looks wrong <span class="ar">إذا ظهر شيء غير صحيح</span></h2>
+  <ul>
+    <li>A change did not appear? Open <b>View store</b> and refresh the page.
+      <span class="ar">التعديل لم يظهر؟ افتحي «View store» وحدّثي الصفحة.</span></li>
+    <li>A red bar across the top of the dashboard means your changes are <b>not</b> being saved to
+      the shared database. Send a screenshot of it — do not keep editing.
+      <span class="ar">الشريط الأحمر أعلى اللوحة يعني أن تعديلاتك لا تُحفظ في قاعدة البيانات المشتركة. أرسلي صورة للشاشة ولا تكملي التعديل.</span></li>
+    <li>Wrote something into the wrong box? Clear it. Empty means "use the original wording".
+      <span class="ar">كتبتِ شيئاً في الخانة الخطأ؟ أفرغيها. الفراغ يعني «استخدم النص الأصلي».</span></li>
+  </ul>
+</section>
+
+<div class="foot">
+  <span>Ellie · Amman · إيلي</span>
+  <span>Store admin guide · دليل لوحة التحكم</span>
+</div>
+
+</body>
+</html>
