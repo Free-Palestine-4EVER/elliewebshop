@@ -1,4 +1,23 @@
 {
+  "hosting": {
+    "source": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "docs/**"
+    ],
+    "frameworksBackend": {
+      "region": "europe-west1",
+      "minInstances": 0,
+      "maxInstances": 3,
+      "memory": "512MiB",
+      "secrets": [
+        "ADMIN_PASSCODE",
+        "ADMIN_SECRET"
+      ]
+    }
+  },
   "firestore": {
     "rules": "firestore.rules"
   }
