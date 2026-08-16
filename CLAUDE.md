@@ -16,19 +16,41 @@ The complaint was "slow, photos slow". Three real causes, all fixed:
 
 1. **Every product photo was a hotlinked full-size JPEG** on `ellie-lubb.web.app` — ~120 KB each,
    the same file for a 96px cart thumbnail and a 900px hero, no AVIF/WebP, no `srcset`,
-   `max-age=3600`. Now routed through Next's optimizer: **116,757 bytes → 2,069 bytes** at card
-   size. See `lib/img.ts` for why this is a hand-built `srcSet` on a plain `<img>` rather than
-   `next/image` (the component's wrapper markup would break the frozen CSS).
+   `max-age=3600`. **116,757 bytes → ~2,000 bytes** at card size. See `lib/img.ts` for why this is
+   a hand-built `srcSet` on a plain `<img>` rather than `next/image` (the component's wrapper markup
+   would break the frozen CSS), and why the variants are pre-generated rather than optimized at
+   request time (**~1.5s → ~2ms** per photo).
 2. **The whole shop rendered client-side** after one blocking `/api/store` fetch of all 240
    products. Nothing was on screen until it landed. Every page is server-rendered now.
-3. 13.5 MB of orphaned uploads nobody referenced. Deleted.
+3. **Navigation had no loading state.** Every route is dynamic (the language is a cookie), and a
+   dynamic route without `loading.tsx` leaves the browser on the old page until the server responds
+   — it reads as the click having been ignored. Each route has one now, which also lets Next
+   partially prefetch these routes instead of not at all.
+4. 13.5 MB of orphaned uploads nobody referenced. Deleted.
 
 ## Run it
 
 ```bash
 npm run dev        # → http://localhost:5179 (PORT=5179)
 npm run build
+npm run images     # regenerate public/img/ — run whenever the catalog gains photography
 ```
+
+**`npm run images` is not optional after adding product photos.** Anything missing from
+`lib/image-manifest.json` falls back to the runtime optimizer, which costs ~1.5s on first view
+(~0.76s fetching the source from ellie-lubb.web.app + ~0.7s encoding). Pre-generated images are
+static files and serve in ~2ms. It is safe and cheap to re-run: existing variants are skipped.
+
+To serve a production build locally, `next start` does NOT work with `output: standalone`:
+
+```bash
+npm run build
+cp -R .next/static .next/standalone/.next/static && cp -R public .next/standalone/public
+cd .next/standalone && PORT=5179 node server.js
+```
+
+Kill the old one by port (`lsof -ti tcp:5179 | xargs kill -9`) — a stale process silently keeps
+serving the previous build and every measurement you take will be of the old code.
 
 The shop is **shut** behind the pre-launch gate: `/` redirects to `/coming-soon.html` until you
 unlock it with `http://localhost:5179/?code=LOOM-2299`. To open it for good, set `gateOpen: true`
