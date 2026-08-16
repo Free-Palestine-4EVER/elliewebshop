@@ -37,6 +37,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title: `${name} - Ellie`,
     description,
+    // One canonical URL per product. Without it the same page is reachable at several addresses —
+    // the legacy `/product.html?id=…` redirect preserves its query, so it lands on
+    // `/product/<id>?id=<id>` — and a crawler treats those as competing duplicates.
+    alternates: { canonical: `/product/${encodeURIComponent(p.id)}` },
     openGraph: { title: `${name} - Ellie`, description, images: (p.images || []).slice(0, 1) },
   };
 }

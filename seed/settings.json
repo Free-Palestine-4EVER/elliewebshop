@@ -22,7 +22,7 @@
     "sub_ar": "لغاية ٣٠٪ خصم على الأكل والرمل. الأغراض المملة، أرخص، وبتوصل قبل العشا.",
     "ctaText": "Shop the deals",
     "ctaText_ar": "تسوّق العروض",
-    "ctaLink": "/shop.html?sale=1",
+    "ctaLink": "/shop?sale=1",
     "image": "/assets/brand/wool/felt-hero-wide-v2.avif",
     "imageMobile": "/assets/brand/wool/felt-hero-tall-v2.avif",
     "sideCards": [
@@ -34,7 +34,7 @@
         "emoji": "🐱",
         "bg": "#f2eee6",
         "color": "#5B5140",
-        "link": "/shop.html?cat=c-cats",
+        "link": "/shop?cat=c-cats",
         "image": "/assets/brand/wool/felt-side-kitten-v2.avif"
       },
       {
@@ -45,7 +45,7 @@
         "emoji": "🧍",
         "bg": "#eae7f5",
         "color": "#4A3F5C",
-        "link": "/shop.html?cat=c-human",
+        "link": "/shop?cat=c-human",
         "image": "/assets/brand/wool/felt-side-hoodie-v2.avif"
       }
     ]
@@ -66,7 +66,7 @@
       "emoji": "🐶",
       "bg": "#efebf7",
       "color": "#4A3F5C",
-      "link": "/shop.html?cat=c-dogs",
+      "link": "/shop?cat=c-dogs",
       "image": "/assets/brand/wool/felt-kit-puppy-v2.avif"
     },
     {
@@ -77,7 +77,7 @@
       "emoji": "🐱",
       "bg": "#f3efe6",
       "color": "#5B5140",
-      "link": "/shop.html?cat=c-cats",
+      "link": "/shop?cat=c-cats",
       "image": "/assets/brand/wool/felt-kit-kitten-v2.avif"
     },
     {
@@ -88,7 +88,7 @@
       "emoji": "🧻",
       "bg": "#e9edf3",
       "color": "#3F4B5C",
-      "link": "/shop.html?cat=c-care",
+      "link": "/shop?cat=c-care",
       "image": "/assets/brand/wool/felt-kit-refill-v2.avif"
     }
   ],

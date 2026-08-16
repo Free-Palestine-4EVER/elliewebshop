@@ -8,6 +8,7 @@ import { catName } from "@/lib/format";
 import { HOME_DEFAULTS } from "@/lib/home-defaults";
 import { LANG_COOKIE } from "@/lib/constants";
 import { SIZES } from "@/lib/img";
+import { href } from "@/lib/links";
 
 /* The homepage.
  *
@@ -86,7 +87,7 @@ export default async function Home() {
           {pick(hero, "kicker") ? <span className="k">{pick(hero, "kicker")}</span> : null}
           <h1>{heroTitle}</h1>
           <p>{pick(hero, "sub")}</p>
-          <Link className="btn big" href={hero.ctaLink || "/shop?sale=1"}>
+          <Link className="btn big" href={hero.ctaLink ? href(hero.ctaLink) : "/shop?sale=1"}>
             {heroCta}
           </Link>
           {/* Two crops of the same felted scene, not one image squashed into both shapes. The wide
@@ -111,7 +112,7 @@ export default async function Home() {
             <Link
               className="mini"
               key={i}
-              href={c.link || "/shop"}
+              href={href(c.link)}
               style={{ background: c.bg || "#FFF3E3" }}
             >
               <div className="t" style={{ color: c.color || "#4A3F5C" }}>
@@ -185,7 +186,7 @@ export default async function Home() {
               <Link
                 className="bundle"
                 key={i}
-                href={b.link || "/shop"}
+                href={href(b.link)}
                 style={{ background: b.bg || "#EFEBF7", color: b.color || "#4A3F5C" }}
               >
                 {b.image ? (

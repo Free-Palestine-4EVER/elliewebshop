@@ -36,9 +36,15 @@ export async function generateMetadata({ searchParams }: { searchParams: SP }): 
       ? "Current deals and discounts on pet food, toys and litter — free delivery in Amman over 25 JD."
       : "Browse every product: food, toys, litter and treats for dogs, cats, birds and small pets.";
 
+  // The shelf a page represents is decided by `cat` and `sale` only. `sort` and `q` produce the
+  // same shelf in a different order, so they are deliberately left out of the canonical rather than
+  // splitting one category across a dozen near-identical indexed URLs.
+  const canonical = cat ? `/shop?cat=${cat}` : sale ? "/shop?sale=1" : "/shop";
+
   return {
     title: `${name} - Ellie`,
     description,
+    alternates: { canonical },
     openGraph: { title: `${name} - Ellie`, description },
   };
 }

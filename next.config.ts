@@ -33,6 +33,33 @@ const nextConfig: NextConfig = {
     dangerouslyAllowSVG: false,
   },
 
+  async redirects() {
+    // The Python shop's pages were files. Those URLs are in bookmarks, in WhatsApp messages already
+    // sent to customers, in the handover document, and possibly hardcoded in the iOS app — so they
+    // have to keep working rather than 404. Permanent, because these paths are never coming back.
+    //
+    // This is the mirror of `href()` in lib/links.ts, which handles legacy paths that are STORED as
+    // data (the hero CTA, the side cards, the starter kits) and so never reach the network at all.
+    return [
+      { source: "/index.html", destination: "/", permanent: true },
+      { source: "/shop.html", destination: "/shop", permanent: true },
+      { source: "/cart.html", destination: "/cart", permanent: true },
+      { source: "/track.html", destination: "/track", permanent: true },
+      {
+        // `/product.html?id=p-123` → `/product/p-123`. The id moved from the query into the path,
+        // so this needs `has` to capture it; a plain source match would drop it and land everyone
+        // on the same page.
+        source: "/product.html",
+        has: [{ type: "query", key: "id", value: "(?<id>.*)" }],
+        destination: "/product/:id",
+        permanent: true,
+      },
+      // A `/product.html` with no id at all has nothing to resolve to; the shop is the honest
+      // destination rather than a 404.
+      { source: "/product.html", destination: "/shop", permanent: true },
+    ];
+  },
+
   async rewrites() {
     return [
       // The admin dashboard is the original 1,400-line page, served byte-for-byte from /public and
