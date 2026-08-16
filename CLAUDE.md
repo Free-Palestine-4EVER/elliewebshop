@@ -79,6 +79,11 @@ in settings — no code change, no redeploy. An absent key means SHUT (`lib/gate
   pushed up with real credentials. Products *are* in Firestore and publicly readable.
 - **Next 16 `images.qualities` defaults to `[75]` only.** Any other `q` is coerced. `lib/img.ts`
   stays on 75 for that reason.
+- **`data-scroll-behavior="smooth"` on `<html>` is required, not cosmetic.** store.css sets
+  `html { scroll-behavior: smooth }` for in-page anchors. Next 15 and earlier neutralised that
+  during route transitions; **Next 16 no longer does**, so without this attribute every navigation
+  animates a scroll from wherever you were up to the top — the new page appears to load part-way
+  down and slide up. The attribute restores the instant jump while keeping anchors smooth.
 - **`middleware` is `proxy` in Next 16.** See `proxy.ts`.
 - **The seed carries no `adminPasscode`,** deliberately: the old repo shipped `data/settings.json`
   with the passcode in it to a *public* GitHub repository. Use `ADMIN_PASSCODE` in the environment.

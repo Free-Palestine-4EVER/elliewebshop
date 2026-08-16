@@ -52,7 +52,17 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   const cssVars = mediaCssVars(store.settings.media);
 
   return (
-    <html lang={lang} dir={i18n.dir}>
+    // `data-scroll-behavior="smooth"` is load-bearing, not decoration.
+    //
+    // store.css sets `html { scroll-behavior: smooth }` so in-page anchors (the footer's link to
+    // /#faq, for instance) glide instead of jumping. Next 15 and earlier silently neutralised that
+    // during route transitions; Next 16 no longer does. The result was that every navigation
+    // ANIMATED a scroll from wherever the visitor was up to the top of the new page — the new page
+    // appeared to load part-way down and then slide up.
+    //
+    // This attribute restores the old behaviour: instant jump to the top on navigation, smooth
+    // scrolling preserved for anchors within a page. Removing it brings the sliding back.
+    <html lang={lang} dir={i18n.dir} data-scroll-behavior="smooth">
       <head>
         {/* The stylesheet is served as-is from /public rather than bundled, so it stays the
             byte-identical design system the Python shop shipped. It @imports fonts.css, which is
