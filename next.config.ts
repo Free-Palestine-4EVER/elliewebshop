@@ -2,7 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // Cloud Run wants a self-contained server directory rather than the whole node_modules tree.
-  output: "standalone",
+  // Vercel builds its own serverless output and does not want this, so it is left off there —
+  // the platform sets VERCEL=1 during the build.
+  output: process.env.VERCEL ? undefined : "standalone",
 
   images: {
     // Every product photograph lives on the Firebase Hosting site the iOS app also reads from,
