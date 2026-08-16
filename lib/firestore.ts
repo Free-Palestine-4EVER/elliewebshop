@@ -315,21 +315,33 @@ export async function loadAllProducts(): Promise<Product[]> {
   }
 }
 
-/** The raw settings document, with no seed fallback: the admin must edit what is actually stored,
- *  not a snapshot that would silently overwrite the real document on the next save. */
+/** Settings for the admin form.
+ *
+ *  This used to return the raw document with no fallback, on the reasoning that the admin should
+ *  edit what is actually stored. That was wrong in practice, because `site/storeSettings` does not
+ *  exist yet: the admin showed an empty phone, an empty WhatsApp number and payment toggles that
+ *  disagreed with the live shop — while the storefront, which DOES fall back to the seed, displayed
+ *  real values. The owner saw a blank form describing a shop that was visibly not blank, and the
+ *  first save would have written that emptiness over the defaults as fact.
+ *
+ *  So the admin now falls back to the same snapshot the storefront does. What she edits is what she
+ *  can see on the site, and saving persists it rather than erasing it. */
 export async function loadSettingsRaw(): Promise<Settings> {
   try {
-    return (await readSiteDoc(STORE_SETTINGS_DOC)) as Settings;
+    const doc = (await readSiteDoc(STORE_SETTINGS_DOC)) as Settings;
+    if (Object.keys(doc).length) return doc;
   } catch {
-    return {};
+    /* fall through */
   }
+  return (await loadSeed()).settings;
 }
 
 export async function loadCategoriesRaw(): Promise<Category[]> {
   try {
     const doc = await readSiteDoc(STORE_CATEGORIES_DOC);
-    return (doc.list as Category[]) || [];
+    if ((doc.list as Category[])?.length) return doc.list as Category[];
   } catch {
-    return [];
+    /* fall through */
   }
+  return (await loadSeed()).categories;
 }

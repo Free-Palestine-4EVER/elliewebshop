@@ -90,7 +90,7 @@ export default function CartView({
               </div>
 
               <div className="line-r">
-                <div className="step">
+                <div className="qstep">
                   <button
                     type="button"
                     aria-label={labels.qty_dec}

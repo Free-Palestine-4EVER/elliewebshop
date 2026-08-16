@@ -120,30 +120,33 @@
   font-family:var(--font-display);font-size:18px;font-weight:600;margin-top:8px;
   font-variant-numeric:tabular-nums;
 }
-.line-r{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.line-r{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .line-sum{
   font-family:var(--font-display);font-size:19px;font-weight:600;
   font-variant-numeric:tabular-nums;
 }
 
-/* Quantity stepper. Bigger than the old one on purpose — it is the control people actually use on
-   this page, and a 26px tap target on a phone is a mis-tap waiting to happen. */
-.step{
+/* Quantity stepper.
+   NOT `.step`: store.css already owns that class for the homepage's "How ordering works" cards,
+   which carry `padding: 20px`. Reusing the name wrapped the stepper in 20px of padding on every
+   side — 156x80 around 114x38 of buttons — which is why it dwarfed everything next to it. Class
+   names in a shared stylesheet are a namespace; this one is now unambiguous. */
+.qstep{
   display:inline-flex;align-items:center;background:#fff;
   border:1px solid var(--hair-strong);border-radius:999px;overflow:hidden;
 }
-.step button{
+.qstep button{
   width:38px;height:38px;display:grid;place-items:center;
   font-size:17px;line-height:1;color:var(--ink);background:none;
   transition:background .15s;
 }
-.step button:hover{background:var(--lav)}
-.step button:disabled{opacity:.35;cursor:not-allowed}
-.step input{
+.qstep button:hover{background:var(--lav)}
+.qstep button:disabled{opacity:.35;cursor:not-allowed}
+.qstep input{
   width:38px;height:38px;text-align:center;border:0;background:none;
   font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;
 }
-.step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.qstep input::-webkit-outer-spin-button,.qstep input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 
 .rm2{
   font-size:12.4px;color:var(--mut);text-decoration:underline;text-underline-offset:3px;
@@ -211,7 +214,7 @@
   padding:13px 14px;font-size:15px;font-family:var(--font-sans);color:var(--ink);
   transition:border-color .15s,box-shadow .15s;
 }
-.f textarea{resize:vertical;min-height:78px;line-height:1.5}
+.f textarea{resize:none;min-height:92px;line-height:1.55}
 .f input::placeholder,.f textarea::placeholder{color:#A9A2B4}
 .f input:focus,.f textarea:focus{
   outline:none;border-color:var(--plum);box-shadow:0 0 0 3px rgba(107,91,123,.13);
@@ -293,5 +296,5 @@
 body.checkout #wa-float{display:none}
 
 @media (prefers-reduced-motion:reduce){
-  .meter .fill,.co-mob-bar .chev,.pay,.step button{transition:none}
+  .meter .fill,.co-mob-bar .chev,.pay,.qstep button{transition:none}
 }
