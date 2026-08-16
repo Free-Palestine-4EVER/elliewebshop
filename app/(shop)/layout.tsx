@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   // Open Graph and Twitter images have to be absolute URLs to be fetchable by anything that
   // renders a link preview. Without a base, Next resolves them against localhost and every shared
   // link previews as a broken image.
-  metadataBase: new URL(process.env.SITE_ORIGIN || "https://ellie-lubb.web.app"),
+  metadataBase: new URL(process.env.SITE_ORIGIN || "https://www.anaellie.com"),
   title: "Ellie - Pet Store, Amman",
   description:
     "Food, litter, toys and gear for dogs, cats, birds and small pets. Free same-day delivery in Amman over 25 JD, cash on delivery, no card needed.",

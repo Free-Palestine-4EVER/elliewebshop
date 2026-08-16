@@ -45,7 +45,7 @@ env:
   # Absolute base for Open Graph and Twitter image URLs, so a link shared on WhatsApp previews
   # with a picture instead of a broken one.
   - variable: SITE_ORIGIN
-    value: https://ellie-lubb.web.app
+    value: https://www.anaellie.com
     availability:
       - BUILD
       - RUNTIME
