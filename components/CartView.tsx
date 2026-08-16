@@ -1,360 +1,176 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import Pic from "./Pic";
 import EmptyState from "./EmptyState";
-import { cartGet, cartSet, type CartItem } from "@/lib/cart";
-import { money, priceOf } from "@/lib/format";
+import OrderSummary, { type SummaryLabels } from "./OrderSummary";
+import { money } from "@/lib/format";
 import { SIZES } from "@/lib/img";
-import type { Lang, Product, Variant } from "@/lib/types";
+import { useCartLines } from "@/lib/use-cart-lines";
+import type { Lang } from "@/lib/types";
 
-/* The cart and the checkout form.
+/* /cart — review the basket. One job.
  *
- * Client-side because the cart is localStorage. The prices shown here are the ones the API returns
- * for the ids in the basket, and the order endpoint prices everything again from the catalog when
- * it is placed — so nothing a customer could edit in this component decides what they pay.
+ * The old version put the whole checkout form in a sidebar next to this list, so the page asked a
+ * customer to review AND fill in five fields AND choose a payment method, all at once, with the
+ * form squeezed into the narrowest column. Deciding and paying are now separate pages; everything
+ * here exists to answer "is this what I want?" and then get out of the way.
  */
 
-export interface CartLabels {
+export interface CartLabels extends SummaryLabels {
+  title: string;
+  count_one: string;
+  count_many: string;
   cart_empty: string;
   cart_empty_d: string;
   go_shop: string;
-  summary: string;
-  subtotal: string;
-  delivery: string;
-  free: string;
-  free_note: string;
-  total: string;
-  your_details: string;
-  name: string;
-  phone: string;
-  city: string;
-  address: string;
-  note: string;
-  payment: string;
-  cod: string;
-  cliq: string;
-  place: string;
-  placing: string;
+  checkout: string;
+  keep_shopping: string;
+  remove: string;
   qty_dec: string;
   qty_inc: string;
   qty_label: string;
-  remove: string;
-  confirm_t: string;
-  confirm_d: string;
-  confirm_keep: string;
-  cliq_pay: string;
-  track: string;
-  continue: string;
+  trust_cod: string;
+  trust_call: string;
+  trust_amman: string;
 }
-
-interface Confirmed {
-  number: string;
-  total: number;
-  payment: string;
-  cliqAlias: string;
-}
-
-const FIELDS = ["name", "phone", "city", "address", "note"] as const;
-type Field = (typeof FIELDS)[number];
 
 export default function CartView({
   lang,
-  labels,
-  freeOver,
-  deliveryFee,
-  payments,
-  emptyArt,
-  orderedArt,
   isAr,
+  labels,
+  fee,
+  freeOver,
+  emptyArt,
 }: {
   lang: Lang;
-  labels: CartLabels;
-  freeOver: number;
-  deliveryFee: number;
-  payments: { cod: boolean; cliq: boolean };
-  emptyArt: string;
-  orderedArt: string;
   isAr: boolean;
+  labels: CartLabels;
+  fee: number;
+  freeOver: number;
+  emptyArt: string;
 }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [payment, setPayment] = useState<"cod" | "cliq">(payments.cod ? "cod" : "cliq");
-  const [form, setForm] = useState<Record<Field, string>>({
-    name: "",
-    phone: "",
-    city: "",
-    address: "",
-    note: "",
-  });
-  const [err, setErr] = useState("");
-  const [placing, setPlacing] = useState(false);
-  const [done, setDone] = useState<Confirmed | null>(null);
+  const cart = useCartLines();
 
-  // Load the cart, then resolve only the products it references.
-  useEffect(() => {
-    const cart = cartGet();
-    setItems(cart);
-    const ids = [...new Set(cart.map((i) => i.productId))];
-    if (!ids.length) {
-      setProducts([]);
-      return;
-    }
-    fetch(`/api/products?ids=${encodeURIComponent(ids.join(","))}`)
-      .then((r) => r.json())
-      .then((d) => setProducts(d.products || []))
-      .catch(() => setProducts([]));
-  }, []);
+  // Still resolving: render nothing rather than flashing "your cart is empty" at somebody who has
+  // six things in it.
+  if (cart.loading) return <div className="cart2" />;
 
-  // Typed details survive a reload and a trip back to the shop, which matters most on a phone
-  // where a mistyped address means retyping everything. sessionStorage, not localStorage: it is
-  // this visit's delivery address, not a stored profile.
-  useEffect(() => {
-    const saved: Partial<Record<Field, string>> = {};
-    for (const k of FIELDS) {
-      const v = sessionStorage.getItem("ae_f_" + k);
-      if (v) saved[k] = v;
-    }
-    setForm((f) => ({ ...f, city: isAr ? "عمّان" : "Amman", ...saved }));
-  }, [isAr]);
-
-  const setField = (k: Field, v: string) => {
-    setForm((f) => ({ ...f, [k]: v }));
-    sessionStorage.setItem("ae_f_" + k, v);
-  };
-
-  const update = (next: CartItem[]) => {
-    setItems(next);
-    cartSet(next);
-  };
-
-  if (done) {
+  if (!cart.lines.length) {
     return (
-      <div className="confirm">
-        {/* The moment the customer has just ordered is the most important frame on the site, and
-            it was a 🎉 emoji in a circle. The photograph is the frame; the emoji stays as the
-            fallback the image error handler restores. */}
-        <Pic className="track-art" src={orderedArt} sizes={SIZES.empty} max={512} alt="" priority />
-        <div className="badge" id="ok-badge" hidden>
-          🎉
-        </div>
-        <h1>{labels.confirm_t}</h1>
-        <p style={{ marginTop: 8 }}>{labels.confirm_d}</p>
-        <p style={{ marginTop: 14, fontWeight: 700, color: "var(--ink)" }}>{labels.confirm_keep}</p>
-        <div className="num">{done.number}</div>
-        {done.payment === "cliq" && done.cliqAlias ? (
-          <div className="cliqbox">
-            💳{" "}
-            {labels.cliq_pay
-              .replace("{total}", String(done.total))
-              .replace("{alias}", done.cliqAlias)}
-          </div>
-        ) : null}
-        <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 22, flexWrap: "wrap" }}>
-          <Link className="btn ghost" href={`/track?number=${encodeURIComponent(done.number)}`}>
-            📦 {labels.track}
-          </Link>
-          <Link className="btn" href="/shop">
-            {labels.continue}
-          </Link>
-        </div>
+      <div className="cart2" style={{ gridTemplateColumns: "1fr" }}>
+        <EmptyState
+          art={emptyArt}
+          emoji="🛒"
+          title={labels.cart_empty}
+          sub={labels.cart_empty_d}
+          ctaText={labels.go_shop}
+          ctaHref="/shop"
+        />
       </div>
     );
   }
-
-  // Products still loading: render nothing rather than flashing the empty-cart state at somebody
-  // who has six things in their basket.
-  if (products === null) return <div className="cartgrid" id="cartgrid" />;
-
-  const byId = new Map(products.map((p) => [p.id, p]));
-  const lines = items
-    .map((it, index) => {
-      const p = byId.get(it.productId);
-      if (!p) return null;
-      let v: Variant | undefined;
-      let label = "";
-      if (it.variantId) {
-        v = (p.variants || []).find((x) => x.id === it.variantId);
-        if (!v) return null;
-        label = Object.entries((v.options || {}) as Record<string, string>)
-          .map(([k, x]) => `${k}: ${x}`)
-          .join(" / ");
-      }
-      return {
-        index,
-        it,
-        p,
-        label,
-        price: priceOf(p, v).now,
-        img: v?.image || (p.images || [])[0] || "",
-      };
-    })
-    .filter((l): l is NonNullable<typeof l> => l !== null);
-
-  if (!lines.length) {
-    return (
-      <div className="cartgrid" id="cartgrid">
-        <div className="cartbox" style={{ gridColumn: "1/-1" }}>
-          <EmptyState
-            art={emptyArt}
-            emoji="🛒"
-            title={labels.cart_empty}
-            sub={labels.cart_empty_d}
-            ctaText={labels.go_shop}
-            ctaHref="/shop"
-          />
-        </div>
-      </div>
-    );
-  }
-
-  const subtotal = lines.reduce((sum, l) => sum + l.price * l.it.qty, 0);
-  const fee = subtotal >= freeOver ? 0 : deliveryFee;
-  const total = subtotal + fee;
-
-  const bump = (index: number, d: number) => {
-    const next = items.slice();
-    next[index] = { ...next[index], qty: Math.max(1, Math.min(50, next[index].qty + d)) };
-    update(next);
-  };
-
-  const place = async () => {
-    setErr("");
-    setPlacing(true);
-    try {
-      const r = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customer: form, payment, items }),
-      });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.error || "Error");
-      update([]);
-      for (const k of FIELDS) sessionStorage.removeItem("ae_f_" + k);
-      setDone(data);
-      window.scrollTo(0, 0);
-    } catch (e) {
-      setErr((e as Error).message);
-      setPlacing(false);
-      document.getElementById("err")?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }
-  };
 
   return (
-    <div className="cartgrid" id="cartgrid">
-      <div className="cartbox">
-        {lines.map((l) => (
-          <div className="citem" key={`${l.it.productId}:${l.it.variantId}`}>
-            <Link className="im" href={`/product/${encodeURIComponent(l.p.id)}`}>
-              {l.img ? <Pic src={l.img} sizes={SIZES.line} max={256} alt="" /> : null}
-            </Link>
-            <div>
-              <h4>{isAr && l.p.name_ar ? l.p.name_ar : l.p.name_en}</h4>
-              {l.label ? <div className="v">{l.label}</div> : null}
-              <div className="p">{money(l.price, lang)}</div>
-            </div>
-            <div className="right">
-              <div className="qty sm">
-                <button type="button" aria-label={labels.qty_dec} onClick={() => bump(l.index, -1)}>
-                  −
-                </button>
-                <input
-                  value={l.it.qty}
-                  inputMode="numeric"
-                  aria-label={labels.qty_label}
-                  onChange={(e) => {
-                    const next = items.slice();
-                    next[l.index] = {
-                      ...next[l.index],
-                      qty: Math.max(1, Math.min(50, parseInt(e.target.value, 10) || 1)),
-                    };
-                    update(next);
-                  }}
-                />
-                <button type="button" aria-label={labels.qty_inc} onClick={() => bump(l.index, 1)}>
-                  +
+    <div className="cart2">
+      <div>
+        <div className="lines">
+          {cart.lines.map((l) => (
+            <div className="line" key={`${l.item.productId}:${l.item.variantId}`}>
+              <Link className="line-img" href={`/product/${encodeURIComponent(l.product.id)}`}>
+                {l.image ? <Pic src={l.image} sizes={SIZES.line} max={256} alt="" /> : null}
+              </Link>
+
+              <div className="line-b">
+                <h4>{isAr && l.product.name_ar ? l.product.name_ar : l.product.name_en}</h4>
+                {l.variantLabel ? <div className="v">{l.variantLabel}</div> : null}
+                <div className="unit" dir="ltr">
+                  {money(l.price, lang)}
+                </div>
+              </div>
+
+              <div className="line-r">
+                <div className="step">
+                  <button
+                    type="button"
+                    aria-label={labels.qty_dec}
+                    disabled={l.item.qty <= 1}
+                    onClick={() => cart.setQty(l.index, l.item.qty - 1)}
+                  >
+                    −
+                  </button>
+                  <input
+                    value={l.item.qty}
+                    inputMode="numeric"
+                    aria-label={labels.qty_label}
+                    onChange={(e) => cart.setQty(l.index, parseInt(e.target.value, 10) || 1)}
+                  />
+                  <button
+                    type="button"
+                    aria-label={labels.qty_inc}
+                    // Stopping at real stock is the difference between a cart that lets you order
+                    // eight of something and a checkout that then refuses the whole order.
+                    disabled={l.item.qty >= l.max}
+                    onClick={() => cart.setQty(l.index, l.item.qty + 1)}
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="line-sum" dir="ltr">
+                  {money(l.price * l.item.qty, lang)}
+                </span>
+                <button className="rm2" onClick={() => cart.remove(l.index)}>
+                  {labels.remove}
                 </button>
               </div>
-              <button className="rm" onClick={() => update(items.filter((_, i) => i !== l.index))}>
-                ✕ {labels.remove}
-              </button>
             </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="panel">
-        <h3>{labels.summary}</h3>
-        <div className="sumline">
-          <span>{labels.subtotal}</span>
-          <span>{money(subtotal, lang)}</span>
-        </div>
-        <div className="sumline">
-          <span>{labels.delivery}</span>
-          <span>{fee === 0 ? labels.free + " 🎉" : money(fee, lang)}</span>
-        </div>
-        {fee > 0 ? (
-          <div className="sumline" style={{ fontSize: 12, color: "var(--mut)" }}>
-            <span>{labels.free_note.replace("{n}", String(freeOver))}</span>
-            <span />
-          </div>
-        ) : null}
-        <div className="sumline total">
-          <span>{labels.total}</span>
-          <span>{money(total, lang)}</span>
+          ))}
         </div>
 
-        <h3 style={{ marginTop: 22 }}>{labels.your_details}</h3>
-        <div className="err" id="err" style={{ display: err ? "block" : "none" }}>
-          {err}
-        </div>
-        <div className="field">
-          <label htmlFor="f-name">{labels.name}</label>
-          <input id="f-name" autoComplete="name" value={form.name} onChange={(e) => setField("name", e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="f-phone">{labels.phone}</label>
-          <input
-            id="f-phone"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="07X XXX XXXX"
-            value={form.phone}
-            onChange={(e) => setField("phone", e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="f-city">{labels.city}</label>
-          <input id="f-city" value={form.city} onChange={(e) => setField("city", e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="f-address">{labels.address}</label>
-          <textarea id="f-address" rows={2} value={form.address} onChange={(e) => setField("address", e.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="f-note">{labels.note}</label>
-          <input id="f-note" value={form.note} onChange={(e) => setField("note", e.target.value)} />
-        </div>
-        <div className="field">
-          <label>{labels.payment}</label>
-          <div className="payopt">
-            {payments.cod ? (
-              <button className={payment === "cod" ? "on" : ""} onClick={() => setPayment("cod")}>
-                {labels.cod}
-              </button>
-            ) : null}
-            {payments.cliq ? (
-              <button className={payment === "cliq" ? "on" : ""} onClick={() => setPayment("cliq")}>
-                {labels.cliq}
-              </button>
-            ) : null}
+        <Link className="keep" href="/shop">
+          ← {labels.keep_shopping}
+        </Link>
+      </div>
+
+      <aside className="cart2-side">
+        <OrderSummary
+          lines={cart.lines}
+          lang={lang}
+          isAr={isAr}
+          labels={labels}
+          fee={fee}
+          freeOver={freeOver}
+          showItems={false}
+        />
+
+        <Link className="btn big wide" href="/checkout">
+          {labels.checkout}
+        </Link>
+
+        <div className="cart2-trust">
+          <div>
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <rect x="2.5" y="5" width="15" height="10" rx="1.5" />
+              <circle cx="10" cy="10" r="2.2" />
+            </svg>
+            {labels.trust_cod}
+          </div>
+          <div>
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+              <path d="M6.4 3.4 8 6.6 6.4 8.2a9.4 9.4 0 0 0 5.4 5.4l1.6-1.6 3.2 1.6v2.6c0 .6-.5 1-1.1 1C8.7 16.8 3.2 11.3 3.2 4.5c0-.6.4-1.1 1-1.1z" />
+            </svg>
+            {labels.trust_call}
+          </div>
+          <div>
+            <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 7h9v6H3zM12 9h3l2.5 2.5V13H12z" />
+              <circle cx="6" cy="14.5" r="1.2" />
+              <circle cx="14.5" cy="14.5" r="1.2" />
+            </svg>
+            {labels.trust_amman}
           </div>
         </div>
-        <button className="btn big wide" id="place" disabled={placing} onClick={place}>
-          {placing ? labels.placing : labels.place}
-        </button>
-      </div>
+      </aside>
     </div>
   );
 }

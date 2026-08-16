@@ -68,6 +68,10 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
             byte-identical design system the Python shop shipped. It @imports fonts.css, which is
             why that file is preconnect-free and same-origin. */}
         <link rel="stylesheet" href="/assets/store.css" />
+        {/* The cart shares its layout with the checkout — same receipt, same line items, same
+            stepper — so both stylesheets load here. Without this the cart renders as raw HTML,
+            which is exactly what happened the first time. */}
+        <link rel="stylesheet" href="/assets/checkout.css" />
         {cssVars ? <style dangerouslySetInnerHTML={{ __html: `:root{${cssVars}}` }} /> : null}
       </head>
       <body>

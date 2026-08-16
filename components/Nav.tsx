@@ -39,6 +39,7 @@ export interface NavCat {
 }
 
 export interface NavLabels {
+  home: string;
   deals: string;
   all: string;
   search: string;
@@ -224,6 +225,9 @@ export default function Nav({
       </div>
 
       <nav className="catbar" id="catbar">
+        <Link href="/" className={pathname === "/" ? "on" : ""}>
+          {labels.home}
+        </Link>
         <Link href="/shop?sale=1" className={`hot ${curSale ? "on" : ""}`}>
           {labels.deals}
         </Link>
@@ -343,6 +347,14 @@ export default function Nav({
 
             <h3>{labels.f_shop_h}</h3>
             <div className="dr-cats">
+              <Link className="dr-cat all" href="/" onClick={() => setDrawer(false)}>
+                <span className="dc-art">
+                  <span className="em">🏠</span>
+                </span>
+                <span className="dc-t">
+                  <b>{labels.home}</b>
+                </span>
+              </Link>
               <Link className="dr-cat all" href="/shop" onClick={() => setDrawer(false)}>
                 <span className="dc-art">
                   <span className="em">🐾</span>

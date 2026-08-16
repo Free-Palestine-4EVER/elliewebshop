@@ -1,0 +1,297 @@
+/* Ellie — cart and checkout.
+ *
+ * WHY THIS FILE EXISTS
+ * --------------------
+ * The old cart put the entire checkout form into a narrow sidebar panel beside the basket: name,
+ * phone, city, address, note and payment, all stacked in a ~340px column while the items took the
+ * rest of the page. Everything a customer had to DO was in the least important-looking part of the
+ * screen, and on a phone it became one long undifferentiated scroll.
+ *
+ * So the flow is split, the way every serious shop splits it:
+ *   /cart      — review what you are buying. One job. One button out.
+ *   /checkout  — a page of its own, with its own chrome, where the only thing to do is finish.
+ *
+ * The checkout deliberately drops the category bar, the search field and the footer navigation.
+ * That is not minimalism for its own sake: every one of those is an exit, and a customer who is
+ * three fields from ordering should not be offered six ways to wander off.
+ *
+ * It shares store.css's tokens — same two typefaces, same lavender/plum palette, same hairlines
+ * and elevation ramp — so it reads as the same shop, not a checkout bolted on from elsewhere.
+ */
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   shared: the receipt / order summary
+   ───────────────────────────────────────────────────────────────────────── */
+
+.sum-card{
+  background:#fff;border-radius:var(--radius);box-shadow:var(--lift-1);
+  padding:22px 22px 20px;
+}
+.sum-card h3{
+  font-family:var(--font-display);font-size:21px;font-weight:600;line-height:1.1;
+  margin-bottom:16px;
+}
+
+.sum-lines{display:flex;flex-direction:column;gap:14px;margin-bottom:18px}
+.sum-line{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+
+/* The thumbnail carries its quantity as a badge on the corner, the way a receipt would not but a
+   basket must: it means the summary never needs a "x2" column, and the line stays legible at
+   phone width. */
+.sum-thumb{
+  position:relative;width:52px;height:52px;flex:none;border-radius:10px;
+  background:var(--lav);overflow:hidden;
+}
+.sum-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.sum-qty{
+  position:absolute;top:-7px;inset-inline-end:-7px;min-width:21px;height:21px;padding:0 6px;
+  display:flex;align-items:center;justify-content:center;
+  background:var(--plum-d);color:#fff;border-radius:999px;
+  font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 2px #fff;
+}
+.sum-name{font-size:13.2px;line-height:1.35;font-weight:500}
+.sum-var{display:block;font-size:11.6px;color:var(--mut);margin-top:2px}
+.sum-price{
+  font-family:var(--font-display);font-size:16px;font-weight:600;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+
+.sum-rule{height:1px;background:var(--hair);margin:16px 0}
+
+.sum-row{
+  display:flex;justify-content:space-between;align-items:baseline;gap:16px;
+  font-size:13.6px;margin-bottom:9px;
+}
+.sum-row span:last-child{font-variant-numeric:tabular-nums}
+.sum-row.muted{color:var(--mut);font-size:12.4px}
+.sum-row.free span:last-child{color:var(--plum);font-weight:600}
+.sum-total{
+  display:flex;justify-content:space-between;align-items:baseline;gap:16px;
+  margin-top:14px;padding-top:14px;border-top:1px solid var(--hair-strong);
+}
+.sum-total .l{font-size:14.5px;font-weight:600}
+.sum-total .v{
+  font-family:var(--font-display);font-size:29px;font-weight:600;line-height:1;
+  font-variant-numeric:tabular-nums;
+}
+
+/* Free-delivery meter.
+   This is the one persuasive device on the page, and it is honest: it states the real remaining
+   amount from the real threshold in settings. A customer 2 JD short of free delivery is the single
+   most common reason a basket grows, and telling them beats hoping they work it out. */
+.meter{margin-top:14px;background:var(--lav);border-radius:var(--radius-sm);padding:12px 14px}
+.meter p{font-size:12.4px;line-height:1.45;color:var(--plum-d)}
+.meter b{font-weight:600}
+.meter .track{height:6px;border-radius:999px;background:rgba(51,41,74,.10);margin-top:9px;overflow:hidden}
+.meter .fill{
+  height:100%;border-radius:999px;background:var(--plum);
+  transition:width .5s cubic-bezier(.22,.61,.36,1);
+}
+.meter.done{background:rgba(107,91,123,.10)}
+.meter.done .fill{background:var(--apricot)}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   /cart — review
+   ───────────────────────────────────────────────────────────────────────── */
+
+.cart2{
+  max-width:1120px;margin:0 auto;padding:26px 5vw 60px;
+  display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:34px;align-items:start;
+}
+.cart2-head{max-width:1120px;margin:0 auto;padding:26px 5vw 0}
+.cart2-head h1{font-family:var(--font-display);font-size:38px;font-weight:600;line-height:1.05}
+.cart2-head p{color:var(--mut);font-size:13.6px;margin-top:4px}
+
+.lines{display:flex;flex-direction:column}
+.line{
+  display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:18px;align-items:start;
+  padding:20px 0;border-bottom:1px solid var(--hair);
+}
+.line:first-child{padding-top:4px}
+.line-img{
+  display:block;width:96px;height:96px;border-radius:var(--radius-sm);
+  background:var(--lav);overflow:hidden;
+}
+.line-img img{width:100%;height:100%;object-fit:cover;display:block}
+.line-b h4{font-size:15px;font-weight:600;line-height:1.3}
+.line-b .v{font-size:12.6px;color:var(--mut);margin-top:3px}
+.line-b .unit{
+  font-family:var(--font-display);font-size:18px;font-weight:600;margin-top:8px;
+  font-variant-numeric:tabular-nums;
+}
+.line-r{display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.line-sum{
+  font-family:var(--font-display);font-size:19px;font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+
+/* Quantity stepper. Bigger than the old one on purpose — it is the control people actually use on
+   this page, and a 26px tap target on a phone is a mis-tap waiting to happen. */
+.step{
+  display:inline-flex;align-items:center;background:#fff;
+  border:1px solid var(--hair-strong);border-radius:999px;overflow:hidden;
+}
+.step button{
+  width:38px;height:38px;display:grid;place-items:center;
+  font-size:17px;line-height:1;color:var(--ink);background:none;
+  transition:background .15s;
+}
+.step button:hover{background:var(--lav)}
+.step button:disabled{opacity:.35;cursor:not-allowed}
+.step input{
+  width:38px;height:38px;text-align:center;border:0;background:none;
+  font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;
+}
+.step input::-webkit-outer-spin-button,.step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+.rm2{
+  font-size:12.4px;color:var(--mut);text-decoration:underline;text-underline-offset:3px;
+  transition:color .15s;background:none;
+}
+.rm2:hover{color:var(--red)}
+
+.cart2-side{position:sticky;top:22px;display:flex;flex-direction:column;gap:14px}
+.cart2-trust{display:flex;flex-direction:column;gap:9px;padding:2px 4px}
+.cart2-trust div{display:flex;gap:9px;align-items:flex-start;font-size:12.4px;color:var(--mut);line-height:1.45}
+.cart2-trust svg{flex:none;margin-top:1px;opacity:.75}
+
+.keep{
+  display:inline-flex;align-items:center;gap:7px;margin-top:22px;
+  font-size:13.4px;font-weight:600;color:var(--plum);
+}
+.keep:hover{color:var(--plum-d)}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   /checkout — its own page, its own chrome
+   ───────────────────────────────────────────────────────────────────────── */
+
+.co-top{border-bottom:1px solid var(--hair);background:#fff}
+.co-top-in{
+  max-width:1080px;margin:0 auto;padding:18px 5vw;
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+}
+.co-logo{display:flex;align-items:center;gap:10px;font-family:var(--font-display);font-size:24px;font-weight:600}
+.co-logo img{height:34px;width:auto}
+.co-secure{display:flex;align-items:center;gap:7px;font-size:12.2px;color:var(--mut)}
+
+.crumbs{
+  max-width:1080px;margin:0 auto;padding:14px 5vw 0;
+  display:flex;align-items:center;gap:9px;font-size:12.4px;color:var(--mut);flex-wrap:wrap;
+}
+.crumbs a{color:var(--plum);font-weight:500}
+.crumbs a:hover{text-decoration:underline;text-underline-offset:3px}
+.crumbs .on{color:var(--ink);font-weight:600}
+.crumbs .sep{opacity:.45}
+
+.co{
+  max-width:1080px;margin:0 auto;padding:22px 5vw 90px;
+  display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:44px;align-items:start;
+}
+
+.co-form{display:flex;flex-direction:column;gap:30px}
+
+/* Numbered sections. The number is not decoration: it tells a customer how much is left, which is
+   the question they are actually asking while filling a form on a phone. */
+.co-sec > header{display:flex;align-items:baseline;gap:11px;margin-bottom:14px}
+.co-sec .n{
+  width:25px;height:25px;flex:none;border-radius:999px;background:var(--plum);color:#fff;
+  display:grid;place-items:center;font-size:12.5px;font-weight:600;
+  font-family:var(--font-sans);transform:translateY(2px);
+}
+.co-sec h2{font-family:var(--font-display);font-size:24px;font-weight:600;line-height:1.1}
+.co-sec .hint{font-size:12.4px;color:var(--mut);margin-inline-start:36px;margin-top:-9px;margin-bottom:13px}
+
+.fields{display:grid;gap:13px}
+.fields.two{grid-template-columns:1fr 1fr}
+
+.f label{display:block;font-size:12.2px;font-weight:600;color:var(--plum-d);margin-bottom:5px}
+.f input,.f textarea{
+  width:100%;background:#fff;border:1px solid var(--hair-strong);border-radius:var(--radius-sm);
+  padding:13px 14px;font-size:15px;font-family:var(--font-sans);color:var(--ink);
+  transition:border-color .15s,box-shadow .15s;
+}
+.f textarea{resize:vertical;min-height:78px;line-height:1.5}
+.f input::placeholder,.f textarea::placeholder{color:#A9A2B4}
+.f input:focus,.f textarea:focus{
+  outline:none;border-color:var(--plum);box-shadow:0 0 0 3px rgba(107,91,123,.13);
+}
+.f.bad input,.f.bad textarea{border-color:var(--red);box-shadow:0 0 0 3px rgba(192,80,74,.10)}
+.f .err{display:block;font-size:11.8px;color:var(--red);margin-top:5px;font-weight:500}
+
+/* Payment as choice cards rather than two small buttons. It is the highest-stakes decision on the
+   page and it was the smallest control on it. */
+.pays{display:grid;gap:11px}
+.pay{
+  display:grid;grid-template-columns:auto 1fr;gap:13px;align-items:start;
+  background:#fff;border:1px solid var(--hair-strong);border-radius:var(--radius-sm);
+  padding:15px 16px;text-align:start;cursor:pointer;
+  transition:border-color .18s,box-shadow .18s,background .18s;
+}
+.pay:hover{border-color:var(--plum)}
+.pay.on{border-color:var(--plum);box-shadow:0 0 0 2px rgba(107,91,123,.16);background:#fff}
+.pay .dot{
+  width:19px;height:19px;border-radius:999px;border:2px solid var(--hair-strong);
+  margin-top:2px;position:relative;transition:border-color .18s;
+}
+.pay.on .dot{border-color:var(--plum)}
+.pay.on .dot::after{
+  content:"";position:absolute;inset:3px;border-radius:999px;background:var(--plum);
+}
+.pay b{display:block;font-size:14.4px;font-weight:600}
+.pay span{display:block;font-size:12.4px;color:var(--mut);margin-top:3px;line-height:1.45}
+
+.co-side{position:sticky;top:22px}
+
+.co-err{
+  background:#FBF0EE;border-inline-start:3px solid var(--red);border-radius:0 var(--radius-sm) var(--radius-sm) 0;
+  padding:12px 15px;font-size:13.2px;color:#8E3B36;line-height:1.5;
+}
+
+.co-place{margin-top:6px}
+.co-note{font-size:12.2px;color:var(--mut);text-align:center;margin-top:11px;line-height:1.5}
+
+/* The mobile summary bar. Hidden on desktop, where the receipt is simply visible beside the form. */
+.co-mob{display:none}
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   phones
+   ───────────────────────────────────────────────────────────────────────── */
+
+@media (max-width:900px){
+  .cart2{grid-template-columns:1fr;gap:22px;padding-bottom:40px}
+  .cart2-side{position:static}
+  .cart2-head h1{font-size:31px}
+
+  .co{grid-template-columns:1fr;gap:0;padding-top:0}
+  .co-side{display:none}
+
+  /* Shopify's solution, and it is the right one: the receipt collapses to a single tappable bar at
+     the top, so the total is always one tap away without pushing the first field below the fold. */
+  .co-mob{display:block;margin:0 -5vw 22px;border-bottom:1px solid var(--hair);background:var(--lav)}
+  .co-mob-bar{
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:15px 5vw;font-size:13.6px;font-weight:600;color:var(--plum-d);background:none;
+  }
+  .co-mob-bar .t{display:flex;align-items:center;gap:8px}
+  .co-mob-bar .chev{transition:transform .25s cubic-bezier(.22,.61,.36,1)}
+  .co-mob[data-open="true"] .chev{transform:rotate(180deg)}
+  .co-mob-bar .amt{font-family:var(--font-display);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+  .co-mob-body{padding:0 5vw 18px}
+  .co-mob-body .sum-card{box-shadow:none;padding:16px;border:1px solid var(--hair)}
+
+  .line{grid-template-columns:76px minmax(0,1fr);gap:14px}
+  .line-img{width:76px;height:76px}
+  .line-r{grid-column:2;flex-direction:row;align-items:center;justify-content:space-between;width:100%}
+
+  .fields.two{grid-template-columns:1fr}
+  .co-sec h2{font-size:21px}
+}
+
+/* The floating WhatsApp button shares the corner the place-order button lives in on a phone, and
+   on this page finishing the order beats starting a chat. */
+body.checkout #wa-float{display:none}
+
+@media (prefers-reduced-motion:reduce){
+  .meter .fill,.co-mob-bar .chev,.pay,.step button{transition:none}
+}

@@ -63,6 +63,7 @@ export default async function Header({ store, lang }: { store: StoreData; lang: 
         phone={s.phone || ""}
         lang={lang}
         labels={{
+          home: t("home"),
           deals: t("deals"),
           all: t("all"),
           search: t("search"),
