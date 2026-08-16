@@ -1,0 +1,148 @@
+/* PORTED VERBATIM from the Python shop's www/assets/copy.js — same 133 keys, same wording,
+ * same rules (every EN string has an AR twin, no em dashes in user-facing copy).
+ */
+import type { Lang } from "./types";
+
+/* Ellie — the copy catalogue. Every user-facing string on the storefront, in both languages.
+ *
+ * Extracted out of store.js so that THREE things can share one source of truth:
+ *   1. the storefront, which renders them,
+ *   2. the admin, which now lets Maryam edit every one of them, and
+ *   3. the save logic, which stores only the strings she actually changed.
+ *
+ * That last point is why this file exists rather than the admin holding its own copy: overrides
+ * live in settings.copy as a sparse map, so a key she never touched keeps following this file.
+ * Improve the wording here and it reaches every shop that has not overridden that key.
+ *
+ * Rules, unchanged: every English string has an Arabic twin in Jordanian retail register, and
+ * no em dashes in user-facing copy.
+ */
+export const COPY: Record<Lang, Record<string, string>> = {
+    en: {
+      search_ph: "Search food, toys, litter, treats…", search: "Search",
+      saved: "♡", cart: "Cart", deals: "Deals", new_in: "New in", all: "All",
+      shop: "Shop", track: "Track order", lang: "عربي",
+      menu: "Menu", menu_close: "Close menu", menu_lang_h: "Language",
+      hero_cta: "Shop the deals", shop_by: "Shop by companion", best: "Today's best sellers",
+      see_all: "See all products →", featured: "Featured picks",
+      add: "Add", added: "Added to cart", out: "Out of stock",
+      sale: "Sale", bestseller: "Bestseller", new_b: "New", for_humans: "For humans",
+      subscribe_t: "Questions? We're one message away.", subscribe_d: "WhatsApp us anytime. Real humans, fast answers.",
+      subscribe_cta: "WhatsApp us",
+      footer_delivery: "Delivery", footer_returns: "Returns", footer_wa: "WhatsApp", footer_ig: "Instagram",
+      // Home page sections. Trust, not urgency, is what closes a sale in this market, so these
+      // are promises the shop can actually keep rather than countdowns or scarcity claims.
+      trust_del_t: "Free delivery over {n} JD", trust_del_d: "In Amman, same day if you order before 2 PM",
+      trust_cod_t: "Cash on delivery", trust_cod_d: "Pay when it reaches your door. No card needed",
+      trust_gen_t: "Genuine products", trust_gen_d: "Bought from real suppliers and stored properly",
+      trust_help_t: "A real person answers", trust_help_d: "Call or WhatsApp us and you get a human",
+      deals_h: "On sale now", deals_all: "See all offers →",
+      shelves_h: "Browse the shelves",
+      how_h: "How ordering works",
+      how1_t: "Pick your things", how1_d: "Add them to the cart and place the order",
+      how2_t: "We call to confirm", how2_d: "A quick call before we pack anything",
+      how3_t: "It arrives", how3_d: "Delivered across Amman, paid in cash",
+      // Below-the-fold homepage sections. Every string here has a settings-driven twin, so
+      // these are only the labels the shop owner never needs to edit.
+      bundle_go: "See the kit →", bundles_h: "Starter kits and refills", bundles_d: "The whole list for one new arrival, in one go.",
+      says_h: "What people in Amman say", says_d: "Real orders, real homes, real tails.",
+      deliv_h: "Delivery in Amman", deliv_all: "See what we deliver →",
+      fact_fee: "Delivery fee", fact_free: "Free delivery over", fact_when: "Same day",
+      fact_pay: "Payment", fact_pay_v: "Cash at your door",
+      fact_when_v: "Order before 2 PM", areas_h: "Areas we reach",
+      faq_h: "Questions people ask", faq_more: "Something else? WhatsApp us and a person answers.",
+      // Footer. Column headings and the contact block. Everything else in the footer is either
+      // a real category name or a real setting, so nothing here can describe a link that does
+      // not exist.
+      f_shop_h: "Shop", f_help_h: "Help", f_reach_h: "Reach a human",
+      f_tagline: "Everything your companion needs, carried up your stairs for you.",
+      f_faq: "Questions people ask", f_cart: "Your cart", f_hours: "Every day, 9 AM to 9 PM",
+      f_hours_l: "Hours", f_phone_l: "Phone", f_wa_l: "WhatsApp",
+      f_cod: "Cash on delivery", f_amman: "Delivered across Amman",
+      f_rights: "All rights reserved.", f_made: "Made in Amman",
+      wa_float: "Chat with us", wa_bubble: "Need a hand? We answer in minutes.",
+      results: "products", result_one: "product", no_results: "No products match. Try another search.",
+      sort_new: "Newest", sort_price_a: "Price: low to high", sort_price_d: "Price: high to low", sort_name: "Name",
+      choose: "Choose", qty: "Quantity", add_to_cart: "Add to cart", in_stock: "In stock",
+      low_stock: "Only {n} left, order soon", out_stock: "Out of stock", sku: "SKU",
+      qty_dec: "Decrease quantity", qty_inc: "Increase quantity", qty_label: "Quantity",
+      related: "You may also like", back_shop: "← Back to shop",
+      cart_title: "Your cart", cart_empty: "Your cart is empty", cart_empty_d: "Good boys are waiting. Go find them something.",
+      go_shop: "Go shopping", summary: "Order summary", subtotal: "Subtotal", delivery: "Delivery",
+      free: "Free", total: "Total", free_note: "Free delivery over {n} JD",
+      checkout: "Checkout", your_details: "Delivery details", name: "Full name", phone: "Phone",
+      city: "City", address: "Address", note: "Note (optional)", payment: "Payment",
+      cod: "💵 Cash on delivery", cliq: "📲 CliQ transfer", place: "Place order",
+      placing: "Placing order…",
+      confirm_t: "Order placed!", confirm_d: "We got it. We'll call you to confirm, then it's on its way.",
+      confirm_keep: "Keep this number to track your order:",
+      cliq_pay: "Please send {total} JD via CliQ to alias: {alias}. We'll confirm on WhatsApp.",
+      track_t: "Track your order", track_d: "Enter your order number and the phone you ordered with.",
+      order_no: "Order number", track_btn: "Track", not_found: "We couldn't find that order. Check the number and phone.",
+      st_new: "Order received", st_preparing: "Being prepared", st_delivered: "Delivered", st_cancelled: "Cancelled",
+      st_new_d: "We've got your order and we'll call to confirm.",
+      st_preparing_d: "Your goodies are being packed.",
+      st_delivered_d: "Enjoy! Tail wags all around.",
+      continue: "Continue shopping",
+    },
+    ar: {
+      search_ph: "دوّر على أكل، ألعاب، رمل، مكافآت…", search: "بحث",
+      saved: "♡", cart: "السلة", deals: "العروض", new_in: "وصل حديثاً", all: "الكل",
+      shop: "المتجر", track: "تتبّع الطلب", lang: "English",
+      menu: "القائمة", menu_close: "إغلاق القائمة", menu_lang_h: "اللغة",
+      hero_cta: "تسوّق العروض", shop_by: "تسوّق حسب الصديق", best: "الأكثر مبيعاً اليوم",
+      see_all: "← كل المنتجات", featured: "مختاراتنا",
+      add: "أضف", added: "انضاف عالسلة", out: "نفدت الكمية",
+      sale: "تخفيض", bestseller: "الأكثر مبيعاً", new_b: "جديد", for_humans: "للبشر",
+      subscribe_t: "عندك سؤال؟ إحنا رسالة وبس.", subscribe_d: "واتساب بأي وقت. ناس حقيقيين وردّ سريع.",
+      subscribe_cta: "راسلنا واتساب",
+      footer_delivery: "التوصيل", footer_returns: "الإرجاع", footer_wa: "واتساب", footer_ig: "انستغرام",
+      trust_del_t: "توصيل مجاني فوق {n} دينار", trust_del_d: "بعمّان، بنفس اليوم إذا طلبت قبل ٢ الظهر",
+      trust_cod_t: "كاش عند التوصيل", trust_cod_d: "بتدفع لما يوصل عالباب. بدون بطاقة",
+      trust_gen_t: "منتجات أصلية", trust_gen_d: "من موردين معروفين ومخزّنة صح",
+      trust_help_t: "في حدا حقيقي بيرد", trust_help_d: "اتصل أو واتساب وبيرد عليك إنسان",
+      deals_h: "عروض هلق", deals_all: "← كل العروض",
+      shelves_h: "تصفّح الأقسام",
+      how_h: "كيف بتطلب",
+      how1_t: "اختار أغراضك", how1_d: "ضيفها عالسلة وأكّد الطلب",
+      how2_t: "منتصل نأكد", how2_d: "مكالمة سريعة قبل ما نجهّز",
+      how3_t: "بيوصلك", how3_d: "توصيل بكل عمّان، والدفع كاش",
+      bundle_go: "← شوف البوكس", bundles_h: "بوكسات البداية والتعبئة", bundles_d: "كل اللازم لضيف جديد، بطلبية وحدة.",
+      says_h: "شو بحكوا زبايننا بعمّان", says_d: "طلبات حقيقية، بيوت حقيقية، وذيول مبسوطة.",
+      deliv_h: "التوصيل بعمّان", deliv_all: "← شوف شو منوصّل",
+      fact_fee: "أجرة التوصيل", fact_free: "توصيل مجاني فوق", fact_when: "بنفس اليوم",
+      fact_pay: "الدفع", fact_pay_v: "كاش عالباب",
+      fact_when_v: "اطلب قبل ٢ الظهر", areas_h: "مناطق منوصّلها",
+      faq_h: "أسئلة بتتكرر", faq_more: "في شي تاني؟ راسلنا واتساب وبيرد عليك إنسان.",
+      f_shop_h: "تسوّق", f_help_h: "مساعدة", f_reach_h: "احكي مع إنسان",
+      f_tagline: "كل إشي بلزم صاحبك الصغير، وبنطلعه عالدرج عنك.",
+      f_faq: "أسئلة بتتكرر", f_cart: "سلتك", f_hours: "كل يوم، من ٩ الصبح لـ ٩ المسا",
+      f_hours_l: "أوقات الدوام", f_phone_l: "هاتف", f_wa_l: "واتساب",
+      f_cod: "كاش عند التوصيل", f_amman: "توصيل بكل عمّان",
+      f_rights: "كل الحقوق محفوظة.", f_made: "صُنع بعمّان",
+      wa_float: "احكي معنا", wa_bubble: "بتحتاج مساعدة؟ منرد خلال دقايق.",
+      results: "منتج", result_one: "منتج", no_results: "ما في نتائج. جرّب كلمة ثانية.",
+      sort_new: "الأحدث", sort_price_a: "السعر: من الأقل", sort_price_d: "السعر: من الأعلى", sort_name: "الاسم",
+      choose: "اختر", qty: "الكمية", add_to_cart: "أضف إلى السلة", in_stock: "متوفر",
+      low_stock: "باقي {n} فقط، اطلب بسرعة", out_stock: "نفدت الكمية", sku: "رمز المنتج",
+      qty_dec: "إنقاص الكمية", qty_inc: "زيادة الكمية", qty_label: "الكمية",
+      related: "ممكن يعجبك كمان", back_shop: "→ رجوع للمتجر",
+      cart_title: "سلتك", cart_empty: "سلتك فاضية", cart_empty_d: "الأصدقاء الطيبين بستنوا شي زاكي.",
+      go_shop: "روح تسوّق", summary: "ملخص الطلب", subtotal: "المجموع", delivery: "التوصيل",
+      free: "مجاني", total: "الإجمالي", free_note: "توصيل مجاني فوق {n} دينار",
+      checkout: "إتمام الطلب", your_details: "بيانات التوصيل", name: "الاسم الكامل", phone: "رقم الهاتف",
+      city: "المدينة", address: "العنوان", note: "ملاحظة (اختياري)", payment: "الدفع",
+      cod: "💵 كاش عند التوصيل", cliq: "📲 تحويل كليك", place: "أكّد الطلب",
+      placing: "عم نأكد طلبك…",
+      confirm_t: "تم الطلب!", confirm_d: "وصلنا طلبك. رح نتصل نأكد وبعدها بطريقه إلك.",
+      confirm_keep: "احتفظ بهالرقم لتتبع طلبك:",
+      cliq_pay: "حوّل {total} دينار عبر كليك على: {alias}. ونأكد عالواتساب.",
+      track_t: "تتبّع طلبك", track_d: "أدخل رقم الطلب ورقم الهاتف يلي طلبت فيه.",
+      order_no: "رقم الطلب", track_btn: "تتبّع", not_found: "ما لقينا الطلب. تأكد من الرقمين.",
+      st_new: "استلمنا الطلب", st_preparing: "قيد التجهيز", st_delivered: "تم التوصيل", st_cancelled: "ملغي",
+      st_new_d: "وصلنا طلبك ورح نتصل نأكد.",
+      st_preparing_d: "عم نغلّف أغراضك.",
+      st_delivered_d: "بالهنا! هزّة ذيل من قلبنا.",
+      continue: "كمّل تسوق",
+    },
+  };

@@ -1,0 +1,1020 @@
+/* Ellie storefront - Direction A "Market Fresh", felted-wool art direction.
+ *
+ * The palette moved from forest-green-on-sage to lavender and cream on 2026-08-09, to match
+ * the felted-wool brand photography (see ana-ellie/FELTED_STYLE_PROMPTS.txt). The reason is
+ * concrete rather than decorative: all 129 product packshots were shot on a pale lavender-grey
+ * seamless (#E4E3F4), so on a green site every photograph sat in a rectangle of a colour that
+ * appeared nowhere else on the page and read as an accident. `--soft` is now tuned to that
+ * exact ground, so a packshot's background and the tile it sits in are the same surface.
+ *
+ * The variable NAMES are historical (--green, --sage, --tang) and are used in ~200 places
+ * across four HTML files and the admin. They were left alone on purpose: renaming them is a
+ * mechanical sweep with real risk and no user-visible gain. The well-named aliases below are
+ * what new code should use.
+ */
+@import "/assets/fonts.css";
+
+/* Every page (index/shop/product/cart/track) is a real cross-document navigation, not a client
+   route — so without this, the browser's default behaviour is a hard cut to a blank page for
+   the gap between the old page unloading and the new page's JS finishing its first render.
+   This opts Chromium-family browsers into the cross-document View Transition, which crossfades
+   the old page into the new one instead of showing that gap as a flash of white. It's a no-op,
+   not a bug, on browsers that don't support it yet (Safari/Firefox) — they just keep the old
+   default. */
+@view-transition {
+  navigation: auto;
+}
+
+/*
+ * Typography, 2026-08-15. The shop was drawn entirely in the system UI stack at weight 800,
+ * which is what made it read as an app screenshot rather than as a shop: every heading, price
+ * and label had the same voice, and that voice was "interface". Two real faces now carry it,
+ * both genuinely bilingual (Arabic and Latin drawn together, not a Latin face with Arabic
+ * bolted on), self-hosted in www/assets/fonts so there is no third-party request and no
+ * flash of the old stack:
+ *
+ *   --font-display  Markazi Text — a high-contrast editorial serif. Headlines, section titles,
+ *                   prices, the shelf and category names. This is the whole change in one line.
+ *   --font-sans     IBM Plex Sans Arabic — quiet humanist body and UI. Everything else.
+ *
+ * Weights stop at 600. 800-weight everything is the single loudest "cheap" signal in a layout,
+ * because it removes the hierarchy it is trying to create.
+ */
+:root{
+  --font-display:"Markazi Text","Iowan Old Style",Georgia,serif;
+  --font-sans:"IBM Plex Sans Arabic",Inter,"Avenir Next","Helvetica Neue",Arial,sans-serif;
+
+  /* felted brand palette */
+  --lav:#E9E7F5;        /* pale lavender wash, the packshot ground */
+  --lav-line:#DFDCEA;   /* hairline on lavender */
+  --plum:#6B5B7B;       /* primary: deepened muted mauve, carries white text */
+  --plum-d:#33294A;     /* deepest plum, announcement bar and cart chip */
+  --apricot:#C08267;    /* the one warm accent: sale badges, cart count */
+  --oat:#DCCDB4;        /* oatmeal, bestseller badge and emphasis */
+
+  /* Surfaces and rules. `--paper` is the off-white the cards sit ON, so a white card has an
+     edge without being drawn one; `--hair` is a genuine hairline, replacing the 1.5px lavender
+     border that used to outline every single element on the page. Boxes-inside-boxes is the
+     other half of what read as cheap. */
+  --paper:#FBFAFD;
+  --hair:rgba(51,41,74,.09);
+  --hair-strong:rgba(51,41,74,.16);
+
+  /* One elevation ramp, used sparingly. Shadows were previously invented per component. */
+  --lift-1:0 1px 2px rgba(42,35,51,.04), 0 8px 24px -14px rgba(42,35,51,.22);
+  --lift-2:0 2px 4px rgba(42,35,51,.05), 0 18px 42px -20px rgba(42,35,51,.32);
+
+  --bg:var(--paper); --soft:var(--lav); --green:var(--plum); --green-d:var(--plum-d);
+  --tang:var(--apricot); --ink:#2A2333; --mut:#7C7389; --line:var(--lav-line); --yellow:var(--oat);
+  --sage:var(--lav);
+  --red:#C0504A;
+  /* Fewer, larger, consistent. 16px on everything from a 62px button to a 400px card is
+     what makes a layout look like a component library rather than a designed page. */
+  --radius:18px; --radius-sm:12px; --radius-lg:24px;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+/* The `hidden` attribute only sets display:none in the UA stylesheet, so ANY author rule that
+   sets display beats it. `.confirm .badge{display:flex}` did exactly that and the emoji
+   fallback rendered on top of the photograph it was supposed to stand in for. */
+[hidden]{display:none !important}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-sans);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  min-height:100vh;display:flex;flex-direction:column}
+/* The editorial voice: headlines, section titles, shelf and category names, and prices. Set
+   at 500/600 — a serif this high in contrast does not need weight to carry. */
+.font-display,.promo h1,.sec h2,.shelf h3,.price,.dr-deals b,.mh-b b,h1,h2{font-family:var(--font-display);font-weight:600;letter-spacing:0}
+/* Markazi's Arabic cut sits smaller than its Latin at the same nominal size, and Arabic never
+   takes tracking — a joined script pulls apart. */
+[dir="rtl"]{letter-spacing:0}
+[dir="rtl"] .promo h1,[dir="rtl"] .sec h2,[dir="rtl"] h1,[dir="rtl"] h2{font-size:1.08em;line-height:1.25}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button{font:inherit;border:none;background:none;cursor:pointer;color:inherit}
+input,select,textarea{font:inherit;color:var(--ink)}
+main{flex:1}
+[dir="rtl"] body{font-family:Inter,"Avenir Next","Geeza Pro",Arial,sans-serif}
+
+/* announcement */
+.announce{background:var(--green-d);color:#EAF6EE;text-align:center;padding:9px 14px;font-size:13px;font-weight:500}
+.announce b{color:var(--yellow)}
+
+/* header */
+header.site{position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:18px;padding:14px 4vw}
+.logo{display:flex;align-items:center;gap:9px;font-size:21px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.logo img.brandmark{height:42px;width:auto;flex:none}
+.search{flex:1;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--hair-strong);
+  border-radius:999px;padding:0 6px 0 20px;min-width:120px;transition:border-color .2s,box-shadow .2s}
+.search:focus-within{border-color:var(--ink);box-shadow:var(--lift-1)}
+.search input{flex:1;border:none;background:none;padding:11px 0;font-size:14px;outline:none;min-width:40px}
+/* `outline:none` above kills the default focus ring, which browsers only draw around the input
+   anyway (not the pill it sits inside), so it looked broken rather than styled. These restore a
+   visible ring on the pill/field itself for keyboard users — `:focus-visible` so it stays silent
+   for a mouse click, same as everywhere else on the site. Without this, tabbing through the
+   header, the qty stepper, or any checkout field is invisible: WCAG 2.4.7. */
+.search:has(input:focus-visible){outline:2px solid var(--green);outline-offset:2px}
+.search button{background:var(--ink);color:#fff;border-radius:999px;padding:9px 18px;font-size:13px;
+  font-weight:500;flex:none;transition:background .2s}
+.search button:hover{background:var(--plum)}
+.nav-actions{display:flex;gap:8px;align-items:center;font-size:13.5px;font-weight:600;white-space:nowrap}
+.chip{border:1px solid var(--hair-strong);border-radius:999px;padding:0 15px;height:40px;
+  display:inline-flex;align-items:center;gap:7px;background:#fff;font-weight:500;
+  transition:border-color .2s,box-shadow .2s}
+.chip:hover{border-color:var(--ink)}
+.chip.cart{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip.cart .n{background:var(--tang);border-radius:99px;min-width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;padding:0 5px}
+.catbar{display:flex;gap:26px;padding:13px 4vw;font-size:13.5px;font-weight:500;color:var(--mut);
+  border-top:1px solid var(--hair);overflow-x:auto;scrollbar-width:none}
+.catbar a{transition:color .18s}
+.catbar a:hover{color:var(--ink)}
+.catbar::-webkit-scrollbar{display:none}
+.catbar a{white-space:nowrap}
+/* The one coloured word in an otherwise quiet index. It used to be an emoji flame plus the
+   word; the colour alone does the same job without borrowing another vendor's artwork. */
+.catbar a.hot{color:var(--tang);font-weight:600}
+.catbar a.hot:hover{color:var(--tang);opacity:.75}
+.catbar a.on{color:var(--ink);font-weight:600}
+.catbar a.on{color:var(--green-d);border-bottom:2px solid var(--green);padding-bottom:2px}
+
+/* ---------------------------------------------------------------------------
+   MEGA MENU
+   The category bar was a row of words. It now opens a panel carrying that
+   shelf's own photograph, its real product count and four real products, so
+   the nav does merchandising instead of only routing. Absolutely positioned
+   under the header, full width, and it never traps the page: escape, an
+   outside click or leaving it all close it.
+   ------------------------------------------------------------------------ */
+.mega{position:absolute;inset-inline:0;top:100%;z-index:40;background:var(--bg);
+  border-top:1px solid var(--line);border-bottom:1px solid var(--hair);
+  box-shadow:0 26px 44px -20px rgba(42,35,51,.28);
+  opacity:0;transform:translateY(-8px);transition:opacity .18s ease,transform .18s ease}
+.mega.on{opacity:1;transform:translateY(0)}
+.mega-in{display:grid;grid-template-columns:1.1fr 2.4fr .7fr;gap:26px;padding:22px 4vw 26px;
+  max-width:1500px;margin:0 auto}
+
+.mega-hero{position:relative;border-radius:16px;overflow:hidden;min-height:190px;display:block;
+  background:var(--soft);border:1px solid var(--hair)}
+.mega-hero img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;
+  transition:transform .5s ease}
+.mega-hero:hover img{transform:scale(1.045)}
+.mega-hero .em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:54px}
+.mega-hero .mh-b{position:absolute;inset:auto 0 0 0;padding:14px 16px;color:#fff;
+  background:linear-gradient(to top,rgba(30,24,40,.9),rgba(30,24,40,0))}
+.mega-hero b{display:block;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.mega-hero .mh-b span{font-size:12.5px;font-weight:600;opacity:.9}
+
+.mega-picks{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.mp{display:flex;flex-direction:column;gap:8px}
+.mp-img{display:block;aspect-ratio:1/1;border-radius:13px;overflow:hidden;background:var(--soft);
+  border:1px solid var(--hair);position:relative}
+.mp-img img{width:100%;height:100%;object-fit:cover;transition:transform .35s ease}
+.mp:hover .mp-img img{transform:scale(1.05)}
+.mp-img .em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:30px}
+.mp-n{font-size:13px;font-weight:600;line-height:1.35;color:var(--ink);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mp-p{font-size:13.5px;font-weight:600;color:var(--green-d)}
+
+.mega-side{display:flex;flex-direction:column;gap:9px;align-content:start}
+.ms{border:1px solid var(--hair);border-radius:11px;padding:11px 13px;font-size:13px;font-weight:600;
+  background:var(--soft);transition:border-color .15s,transform .15s}
+.ms:hover{border-color:var(--green);transform:translateY(-1px)}
+
+@media (max-width:1100px){
+  .mega-in{grid-template-columns:1fr 1.9fr;gap:20px}
+  .mega-side{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+  .ms{flex:1 1 auto;text-align:center}
+}
+@media (max-width:760px){
+  /* On a phone the panel is a scrollable sheet under the bar rather than a grid: the hero photo
+     on top, then a horizontally scrolling row of real products. */
+  .mega{position:fixed;inset-inline:0;top:auto;bottom:0;max-height:72vh;overflow:auto;
+    border-radius:20px 20px 0 0;border-bottom:0;
+    box-shadow:0 -18px 40px rgba(42,35,51,.28);transform:translateY(14px)}
+  .mega.on{transform:translateY(0)}
+  .mega-in{grid-template-columns:1fr;padding:16px 5vw 26px}
+  .mega-hero{min-height:150px}
+  .mega-picks{grid-template-columns:repeat(2,1fr)}
+  /* The sheet and the floating button occupy the same corner. */
+  body.mega-open #wa-float{opacity:0;pointer-events:none;transform:translateY(8px)}
+  #wa-float{transition:opacity .2s ease,transform .2s ease}
+  /* The category tile art is a 4:5 portrait; in this short wide hero the default centre crop
+     lands on the animal's chest, so it is pulled up to the face. */
+  .mega-hero img{object-position:center 22%}
+}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:var(--green);color:#fff;
+  font-size:14.5px;font-weight:600;letter-spacing:.01em;border-radius:var(--radius-sm);
+  min-height:48px;padding:0 26px;box-shadow:var(--lift-1);
+  transition:transform .2s cubic-bezier(.22,.61,.36,1),box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--lift-2);background:var(--plum-d)}
+.btn:active{transform:translateY(0)}
+.btn.big{min-height:54px;padding:0 32px;font-size:15.5px}
+.btn.dark{background:var(--ink)}
+.btn.warn{background:var(--tang)}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--hair-strong);box-shadow:none}
+.btn.ghost:hover{background:#fff;border-color:var(--ink);box-shadow:var(--lift-1)}
+.btn:disabled{opacity:.5;cursor:not-allowed;filter:none}
+.btn.wide{width:100%}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.5fr 1fr;gap:20px;padding:24px 4vw}
+.promo{background:linear-gradient(115deg,var(--lav) 0% 55%,#DAD5EC 100%);border-radius:20px;padding:40px 42px;position:relative;overflow:hidden;min-height:320px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.promo .k{display:inline-block;background:var(--tang);color:#fff;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;border-radius:7px;padding:6px 12px}
+.promo h1{font-size:clamp(38px,4.4vw,62px);line-height:.98;font-weight:600;letter-spacing:0;
+  margin-top:18px;max-width:15ch;white-space:pre-line}
+.promo p{margin-top:12px;font-size:15px;color:#41544a;max-width:38ch;line-height:1.55;position:relative;z-index:2}
+.promo .btn{margin-top:22px;position:relative;z-index:2}
+.promo .art{position:absolute;right:26px;bottom:-6px;width:200px;opacity:.97;pointer-events:none}
+[dir="rtl"] .promo .art{right:auto;left:26px}
+
+/* Photographic hero. The felted 21:9 is composed with its animals on the right and its left
+   half deliberately empty, so the copy lands on bare lavender and needs no heavy scrim: the
+   gradient below is a gentle insurance policy for the crop, not a dark bar over the picture.
+   In RTL the whole thing mirrors, which is why the image and the scrim both flip rather than
+   just the text. */
+.promo:has(.art.photo){padding:44px 46px;min-height:340px}
+.promo .art.photo{position:absolute;inset:0;right:auto;bottom:auto;width:100%;height:100%;opacity:1;z-index:0}
+.promo .art.photo img{width:100%;height:100%;object-fit:cover;object-position:right center;display:block}
+/* Mirror the whole picture rather than re-aiming object-position: flipping the element flips
+   its crop with it, so the animals and the empty half swap sides together and stay in sync.
+   Safe to mirror because the style block forbids text and logos in these images. */
+[dir="rtl"] .promo .art.photo{left:0;right:0;transform:scaleX(-1)}
+.promo:has(.art.photo)::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(to right,var(--lav) 0%,rgba(233,231,245,.86) 34%,rgba(233,231,245,0) 62%)}
+[dir="rtl"] .promo:has(.art.photo)::before{background:linear-gradient(to left,var(--lav) 0%,rgba(233,231,245,.86) 34%,rgba(233,231,245,0) 62%)}
+.promo .k,.promo h1,.promo p,.promo .btn{position:relative;z-index:2}
+
+@media (max-width:900px){
+  /* The phone crop keeps its top half empty, so the copy stacks above the animals and the
+     scrim runs vertically instead of horizontally. */
+  /* Taller than the 4:5 source crop so the copy gets a band of its own above the animals
+     instead of landing on them. `min-height` is what actually guarantees legibility: on a
+     narrow phone the headline plus two lines of body plus the button need roughly 230px, and
+     an aspect ratio alone does not know that. The scrim holds solid to 46% and only then
+     starts to fade, so the text never sits on fur however the photograph happens to crop. */
+  /* Height is set from the arithmetic, not by eye. Contained at 342px wide the 4:5 photo is
+     ~427px tall and its own empty top third is ~128px of that, so the animals begin 128px
+     below wherever the image starts. The copy block (kicker, two-line headline, three lines of
+     body, button) runs to about 300px. Animals must begin below that, which needs the image to
+     start below ~172px, which needs a card of ~600px. Anything shorter and the button sits on
+     the puppy's face, which is what a 430px card actually did. */
+  /* The phone hero stacks for real now: the copy in normal flow, then the photograph as the
+     next block underneath it. It used to be an absolutely-positioned background with the card's
+     height hand-computed so the copy would clear the animals — 600px, derived from a headline
+     of a particular size in a particular language. That arithmetic is the bug: it was correct
+     when it was written and wrong the moment the display face changed, and it would be wrong
+     again for a longer Arabic headline, a client who writes three lines instead of two, or a
+     visitor with larger text. The button landed squarely on the puppy's face.
+     Nothing overlaps, so no height needs guessing and the scrim has nothing to protect. */
+  .promo:has(.art.photo){min-height:0;aspect-ratio:auto;justify-content:flex-start;
+    padding:30px 24px 0;overflow:hidden}
+  .promo:has(.art.photo)::before,[dir="rtl"] .promo:has(.art.photo)::before{display:none}
+  /* Full-bleed to the card's edges, and last in the flex order whatever the DOM order is. */
+  .promo .art.photo{position:relative;inset:auto;order:9;width:auto;height:auto;
+    margin:26px -24px 0}
+  /* The photograph is pulled back up UNDER the copy, and its top dissolves rather than butting
+     into the lavender on a hard line. Two separate things are being solved and it is worth
+     keeping them apart: the stacking (copy in flow, picture after it) is what guarantees the
+     button can never land on the puppy again whatever the headline does; the negative margin
+     plus the fade is purely how the two meet. So the seam is gone without going back to a
+     hand-computed height.
+     The whole 4:5 frame is used here, not a crop: its own empty top third is what tucks behind
+     the copy, and that third is the same pale lavender as the card, so there is nothing to
+     hide — the gradient is insurance for a crop that shifts, not a bar over the picture. */
+  /* `align-self:stretch`, not `width:auto`. The card is a column flex container with
+     align-items:flex-start, so an auto-width item shrink-wraps its content — and its content is
+     an `img` sized `width:100%`, which is circular: until the photograph has actually loaded
+     the span measures 0 and the hero collapses to the height of its copy. Stretch gives the
+     span the card's width outright, so the layout is the same before the image arrives, after
+     it arrives, and if it never arrives at all. */
+  .promo .art.photo{position:relative;inset:auto;order:9;align-self:stretch;width:auto;height:auto;
+    z-index:0;margin:-120px -24px 0}
+  .promo .art.photo img{width:100%;height:auto;aspect-ratio:4/5;object-fit:cover;
+    object-position:center bottom}
+  .promo .art.photo::after{content:"";position:absolute;inset:0 0 auto 0;height:230px;
+    pointer-events:none;
+    background:linear-gradient(to bottom,var(--lav) 0%,rgba(233,231,245,.92) 38%,rgba(233,231,245,0) 100%)}
+  /* Vertical composition needs no mirroring: the quiet half is the top in both directions. */
+  [dir="rtl"] .promo .art.photo{transform:none}
+  .promo:has(.art.photo) h1{font-size:clamp(30px,8.2vw,40px)}
+  .promo:has(.art.photo) p{max-width:32ch}
+}
+.side{display:grid;grid-template-rows:1fr 1fr;gap:20px}
+.mini{border-radius:20px;padding:24px;position:relative;overflow:hidden;display:block}
+.mini .t{font-size:18px;font-weight:600;letter-spacing:-.01em;max-width:16ch}
+.mini .s{font-size:12.5px;margin-top:6px;font-weight:600;opacity:.75}
+.mini .em{position:absolute;right:16px;bottom:12px;font-size:44px}
+[dir="rtl"] .mini .em{right:auto;left:16px}
+/* Photographic promo card. The picture fills the right ~55% and is faded into the card's own
+   flat colour on the text side, so the copy never needs a scrim box of its own and the card
+   still reads as one object rather than a photo with a caption stuck to it. */
+.mini .ph{position:absolute;inset:0 0 0 auto;width:58%;height:100%;object-fit:cover;z-index:0;
+  -webkit-mask-image:linear-gradient(to right,transparent 0%,#000 42%);
+  mask-image:linear-gradient(to right,transparent 0%,#000 42%)}
+[dir="rtl"] .mini .ph{inset:0 auto 0 0;transform:scaleX(-1)}
+.mini .t,.mini .s{position:relative;z-index:1}
+.mini .t{max-width:14ch}
+.mini .s{max-width:16ch}
+
+/* trust strip — four promises under the hero */
+.trust{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:22px 4vw 4px}
+.ti{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border:1px solid var(--hair);
+  border-radius:14px;padding:16px 16px}
+/* A trust item shows a photographed felted icon when one is set and falls back to the drawn
+   SVG when it is not, exactly like categories and starter kits. The fallback is not decoration:
+   these four promises must still render if an icon file is ever missing or replaced. */
+.ti img.ic{width:52px;height:52px;border-radius:999px;object-fit:cover;flex:none;
+  border:0;background:var(--soft)}
+.ti svg{width:22px;height:22px;flex:none;margin-top:1px;fill:none;stroke:var(--green);stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round}
+.ti b{display:block;font-size:14px;font-weight:600;letter-spacing:0}
+.ti span{display:block;font-size:12.5px;color:var(--mut);margin-top:5px;line-height:1.5}
+
+/* shelf spotlights — wide merchandised category cards with a live count */
+.shelves{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:8px 4vw 0}
+.shelf{position:relative;border:1px solid var(--hair);border-radius:18px;overflow:hidden;
+  background:var(--soft);display:block;aspect-ratio:16/10;transition:box-shadow .15s,transform .15s}
+.shelf:hover{box-shadow:0 10px 24px rgba(42,35,51,.10);transform:translateY(-2px)}
+.shelf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shelf .em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:54px}
+.shelf .b{position:absolute;inset:auto 0 0 0;padding:16px 18px;color:#fff;
+  background:linear-gradient(to top,rgba(34,28,44,.82),rgba(34,28,44,.42) 55%,transparent)}
+.shelf h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.shelf p{font-size:12.5px;font-weight:600;opacity:.9;margin-top:2px}
+
+/* how ordering works */
+.how{padding:34px 4vw 6px}
+.how h2{font-size:20px;font-weight:600;letter-spacing:-.02em;margin-bottom:16px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.step{background:var(--soft);border:1px solid var(--hair);border-radius:16px;padding:20px}
+/* A step with a photograph loses its padding so the picture can go edge to edge, and the copy
+   moves into an inner block. Steps without one keep the original plain card exactly. */
+.step.has-img{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.step.has-img img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;
+  transition:transform .4s ease}
+.step.has-img:hover img{transform:scale(1.03)}
+.step.has-img .sb{padding:18px 20px 20px}
+.step .num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;
+  border-radius:99px;background:var(--green);color:#fff;font-size:13px;font-weight:600;margin-bottom:10px}
+.step b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.step .d{display:block;font-size:13px;color:var(--mut);margin-top:4px;line-height:1.5}
+
+@media (max-width:900px){
+  .trust{grid-template-columns:repeat(2,1fr);gap:24px 0;padding:26px 4vw 4px;margin:26px 4vw 0}
+  .ti{padding:0 16px 0;gap:11px}
+  .ti:nth-child(odd){border-inline-start:0;padding-inline-start:0}
+  .ti img.ic{width:42px;height:42px}
+  .shelves{grid-template-columns:1fr}
+  .shelf{aspect-ratio:16/7}
+  .steps{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+  .trust{grid-template-columns:1fr}
+}
+
+/* category tiles */
+.cats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;padding:8px 4vw 0}
+.cat{background:var(--soft);border:1px solid var(--hair);border-radius:14px;padding:16px 8px;text-align:center;transition:border-color .15s}
+.cat:hover{border-color:var(--green)}
+.cat .e{font-size:24px}
+.cat .n{font-size:12.5px;font-weight:600;margin-top:7px}
+/* With a felted photograph the tile becomes the picture: the image goes edge to edge and
+   the label sits under it on the lavender. The photographs are shot on the same #E4E3F4
+   ground as the packshots, so no border is needed between image and tile. */
+.cat.has-img{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.cat.has-img .e{font-size:0;aspect-ratio:1/1;overflow:hidden}
+.cat.has-img .e img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .35s ease}
+.cat.has-img:hover .e img{transform:scale(1.04)}
+.cat.has-img .n{margin:0;padding:11px 8px 13px;font-size:13px}
+.cat.on{background:#E4F0E1;border-color:var(--green)}
+
+/* sections */
+.sec{display:flex;justify-content:space-between;align-items:baseline;padding:46px 4vw 18px;gap:12px;flex-wrap:wrap}
+.sec h2{font-size:clamp(28px,2.8vw,38px);font-weight:600;letter-spacing:0;line-height:1}
+.sec a{font-size:13.5px;font-weight:500;color:var(--plum);border-bottom:1px solid var(--hair-strong);padding-bottom:2px;transition:color .2s,border-color .2s}
+.sec a:hover{color:var(--ink);border-color:var(--ink)}
+
+/* product grid + cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px;padding:0 4vw}
+.card{border:1px solid var(--hair);border-radius:var(--radius);overflow:hidden;background:#fff;
+  display:flex;flex-direction:column;box-shadow:var(--lift-1);
+  transition:box-shadow .25s var(--e-out,cubic-bezier(.22,.61,.36,1)),transform .25s var(--e-out,cubic-bezier(.22,.61,.36,1)),border-color .25s}
+.card:hover{box-shadow:var(--lift-2);transform:translateY(-3px);border-color:var(--hair-strong)}
+/* Square and filled, same reasoning as the product page: these are edge-to-edge packshots,
+   so 16px of padding inside a short box shrank the product twice over. The drawn SVG
+   fallback art (.art) still needs `contain` and its own breathing room, so it keeps them. */
+.card .img{background:var(--soft);aspect-ratio:1/1;height:auto;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+.card .img img{width:100%;height:100%;object-fit:cover;display:block}
+.b{position:absolute;top:12px;inset-inline-start:12px;font-size:10px;font-weight:700;letter-spacing:.1em;
+  border-radius:999px;padding:5px 11px;text-transform:uppercase;background:rgba(255,255,255,.92);
+  color:var(--ink);border:0;box-shadow:var(--lift-1);backdrop-filter:blur(6px)}
+[dir="rtl"] .b{letter-spacing:0}
+.b.sale{background:var(--tang);color:#fff;border-color:var(--tang)}
+.b.best{background:var(--yellow);color:#5a4a1e;border-color:var(--yellow)}
+.b.new{background:var(--green);color:#fff;border-color:var(--green)}
+.b.out{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card .bd{padding:16px 17px 18px;display:flex;flex-direction:column;flex:1}
+.card h3{font-size:14.5px;font-weight:500;line-height:1.45;letter-spacing:0}
+.card .m{font-size:11.5px;color:var(--mut);margin-top:5px;letter-spacing:.02em}
+.prow{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:11px}
+.price{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;
+  font-feature-settings:"tnum" 1;line-height:1.1}
+.price s{font-size:13px;color:var(--mut);font-weight:400;margin-inline-end:6px;opacity:.75}
+.add{width:34px;height:34px;border-radius:10px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:600;flex:none;transition:filter .15s}
+.add:hover{filter:brightness(1.08)}
+.add:disabled{background:var(--line);color:var(--mut)}
+
+/* strip */
+/* Same treatment as the footer and for the same reason: this was a flat dark rectangle whose
+   entire right half was empty. The element carries the flat colour and the readability gradient;
+   the photograph itself lives on ::after so it can be masked — see the note on that rule. */
+.strip{margin:34px 4vw 0;border-radius:18px;padding:30px 32px;display:flex;justify-content:space-between;
+  align-items:center;gap:18px;color:#fff;flex-wrap:wrap;position:relative;overflow:hidden;min-height:210px;
+  background-color:var(--ink);
+  background-image:linear-gradient(to right,var(--ink) 0%,rgba(42,35,51,.94) 38%,rgba(42,35,51,.5) 64%,rgba(42,35,51,.12) 100%);
+  background-repeat:no-repeat}
+
+/* The photo moved off the element's own background and onto ::after so it can carry a MASK.
+   Why: the art is 2.36:1 and this band is far wider than that, so `cover` scaled it to the
+   band's full width and threw away ~70% of its height — exactly where the dog's head is.
+   Sizing by height (`auto 100%`) shows the whole animal, but then the image simply ENDS
+   partway across the band and left a hard vertical seam, because the dark gradient above it
+   was written for a full-bleed image. A background layer cannot be masked on its own, so the
+   photo gets its own element and fades in from the copy side, the same technique `.bundle img`
+   already uses. The element keeps the flat --ink colour, so if the photo 404s (every one of
+   these paths is client-editable) the band is the plain dark rectangle it was designed around. */
+/* The box is sized to the ARTWORK'S OWN ASPECT, not stretched across the band, and that is the
+   whole trick. Spanning the band and masking across it leaves the image's left edge sitting
+   wherever it happens to land — at 1440 that was ~62% across, where the mask had already reached
+   ~65% opacity, so the edge stayed visible as a seam at two-thirds strength. Matching the box to
+   the image means the mask's 0% IS the image's own left edge, so it always fades in from nothing
+   no matter how wide the band gets. `cover` cannot crop anything here because the box and the
+   image are the same shape. */
+.strip::after{content:"";position:absolute;inset-block:0;inset-inline-end:0;z-index:0;
+  pointer-events:none;height:100%;width:auto;aspect-ratio:2000/848;
+  background-image:var(--art-strip,url("/assets/brand/wool/strip-wide-v2.avif"));
+  background-size:cover;background-position:center;background-repeat:no-repeat;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 55%);
+  mask-image:linear-gradient(to right,transparent 0,#000 55%)}
+[dir="rtl"] .strip::after{
+  -webkit-mask-image:linear-gradient(to left,transparent 0,#000 55%);
+  mask-image:linear-gradient(to left,transparent 0,#000 55%)}
+/* Gradient only — the photo is on ::after and flips there. */
+[dir="rtl"] .strip{
+  background-image:linear-gradient(to left,var(--ink) 0%,rgba(42,35,51,.94) 38%,rgba(42,35,51,.5) 64%,rgba(42,35,51,.12) 100%)}
+.strip > div{position:relative;z-index:1;max-width:36ch}
+.strip .btn{position:relative;z-index:1}
+@media (max-width:700px){
+  /* Below ~700px the copy would land on the dog, so it stacks and the photo sits beneath it. */
+  .strip,[dir="rtl"] .strip{min-height:0;padding-bottom:132px;
+    background-image:linear-gradient(to bottom,var(--ink) 0%,rgba(42,35,51,.92) 52%,rgba(42,35,51,.3) 100%)}
+  /* The photo becomes a full-width band pinned to the BOTTOM, under the stacked copy, and fades
+     upward into it. Both the position and the mask are restated for LTR *and* RTL: the desktop
+     rules pin the photo to one inline edge, and inheriting `center left` into a `cover` crop on a
+     narrow phone keeps the plain-wall side of the frame and cuts the dog out of the picture
+     entirely — an RTL-only blank band. Centre it explicitly so neither direction can inherit an
+     edge alignment that crops the subject away. */
+  .strip::after,[dir="rtl"] .strip::after{
+    inset:auto 0 0 0;height:150px;width:auto;aspect-ratio:auto;
+    background-size:cover;background-position:center;
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 55%);
+    mask-image:linear-gradient(to bottom,transparent 0,#000 55%)}
+}
+.strip .t{font-size:20px;font-weight:600}
+.strip .t em{font-style:normal;color:var(--yellow)}
+.strip .d{font-size:13px;color:#b8c4bb;margin-top:5px}
+.strip .btn{background:var(--yellow);color:#42351a}
+
+/* footer */
+/* ============================================================================
+   FOOTER
+   The shop sells felted, knitted, soft things, so the footer is built out of the
+   same material rather than being a grey sitemap bolted to the bottom. Three
+   devices carry that and nothing else does the work twice:
+     1. a stitched top edge, a dashed line sitting on the seam like machine stitching
+     2. a faint 45-degree weave over the plum ground, at 3% so it reads as texture
+        rather than pattern
+     3. rounded, generous type with plenty of air, matching the cards above it
+   Everything is built from live data in store.js, so no link here can be dead.
+   ========================================================================= */
+footer.site{
+  margin-top:56px;position:relative;color:#E8E3F2;
+  /* The photograph IS the footer's ground. It was shot on the same plum as the fallback colour,
+     with its left two thirds deliberately empty, so the columns sit on bare backdrop and the
+     animals fill space the layout was never using. `background-color` stays set because the
+     image is a ~140KB download: until it lands, and permanently if it ever 404s, the footer is
+     the flat plum panel it used to be rather than unreadable text on white. */
+  background-color:var(--plum-d);
+  background-image:var(--art-footer-wide,url("/assets/brand/wool/footer-wide-v2.avif"));
+  background-size:cover;background-position:center right;background-repeat:no-repeat;
+  /* The floating button is fixed to the viewport, so at the very bottom of the page it lands
+     on whatever the footer's last row is. This reserves a lane for it rather than letting it
+     sit on the copyright line. */
+  padding:0 4vw 104px;
+  display:block;font-size:14px;font-weight:500;
+}
+/* Keeps the left side readable however the photo happens to crop at a given width. */
+/* Selector has to out-specify `footer.site > *` below, which sets position:relative on every
+   direct child and was quietly putting the veil in flow instead of over the photograph. */
+footer.site > .fveil{position:absolute;inset:0;pointer-events:none;z-index:0;
+  background:linear-gradient(to right,var(--plum-d) 0%,rgba(51,41,74,.94) 42%,rgba(51,41,74,.58) 68%,rgba(51,41,74,.22) 100%)}
+[dir="rtl"] footer.site > .fveil{background:linear-gradient(to left,var(--plum-d) 0%,rgba(51,41,74,.94) 42%,rgba(51,41,74,.58) 68%,rgba(51,41,74,.22) 100%)}
+@media (max-width:900px){
+  /* The wide crop at phone width would show a sliver of fur and nothing else, so the tall crop
+     takes over and the veil runs vertically: copy on top, animals along the bottom. */
+  footer.site{background-image:var(--art-footer-tall,url("/assets/brand/wool/footer-tall-v2.avif"));background-position:center bottom}
+  footer.site > .fveil,[dir="rtl"] footer.site > .fveil{background:linear-gradient(to bottom,var(--plum-d) 0%,rgba(51,41,74,.95) 44%,rgba(51,41,74,.62) 70%,rgba(51,41,74,.18) 100%)}
+}
+/* The weave. Two crossed hairline gradients; deliberately near-invisible. */
+footer.site::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.045;
+  background-image:repeating-linear-gradient(45deg,#fff 0 1px,transparent 1px 7px),
+                   repeating-linear-gradient(-45deg,#fff 0 1px,transparent 1px 7px)}
+/* The stitch. Sits ON the boundary, half above and half below, like real topstitching. */
+footer.site::before{content:"";position:absolute;top:-1px;left:0;right:0;height:2px;
+  background-image:repeating-linear-gradient(to right,var(--oat) 0 9px,transparent 9px 17px)}
+footer.site > *{position:relative;z-index:1}
+
+.fmain{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.35fr;gap:34px;padding:44px 0 34px}
+.fbrand .flogo{display:inline-flex;align-items:center;gap:11px;font-size:23px;font-weight:600;letter-spacing:-.02em;color:#fff}
+.fbrand .flogo img{height:42px;width:auto}
+.ftag{margin-top:14px;font-size:14px;line-height:1.6;color:#C9C1DC;max-width:32ch}
+.fplace{margin-top:14px;font-size:12.5px;font-weight:600;letter-spacing:.04em;color:var(--oat)}
+
+.fcol h3,.fcard h3{font-size:11.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--oat);margin-bottom:15px}
+.fcol ul{list-style:none;display:grid;gap:10px}
+.fcol a{color:#D9D3E8;font-size:14px;font-weight:600;display:inline-block;transition:color .15s,transform .15s}
+/* Nudges toward the reading direction, so it stays correct in Arabic without a second rule. */
+.fcol a:hover{color:#fff;transform:translateX(3px)}
+[dir="rtl"] .fcol a:hover{transform:translateX(-3px)}
+
+.fcard{background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.11);
+  border-radius:18px;padding:22px 24px}
+.fmeta{list-style:none;display:grid;gap:13px}
+.fmeta li{display:flex;flex-direction:column;gap:3px}
+.fmeta .k{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9F94BA}
+.fmeta a,.fmeta .v{font-size:14.5px;font-weight:600;color:#fff}
+.fmeta a:hover{color:var(--oat)}
+.fcta{display:inline-flex;align-items:center;justify-content:center;margin-top:18px;width:100%;
+  background:var(--oat);color:#3A2F16;font-weight:600;font-size:14px;border-radius:12px;padding:12px 18px;
+  transition:filter .15s,transform .15s}
+.fcta:hover{filter:brightness(1.06);transform:translateY(-1px)}
+
+.fbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
+  padding-top:20px;border-top:1px solid rgba(255,255,255,.1);font-size:12.5px;color:#A79CC2;font-weight:600}
+.fchips{display:flex;gap:8px;flex-wrap:wrap}
+.fchip{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:99px;
+  padding:5px 12px;font-size:11.5px;font-weight:600;color:#D9D3E8}
+
+@media (max-width:900px){
+  .fmain{grid-template-columns:1fr 1fr;gap:28px;padding:34px 0 26px}
+  .fbrand{grid-column:1/-1}
+  .fcard{grid-column:1/-1}
+  .fbar{justify-content:flex-start}
+}
+@media (max-width:560px){
+  .fmain{grid-template-columns:1fr}
+}
+
+/* ---------------------------------------------------------------------------
+   FLOATING WHATSAPP
+   Deliberately not the stock green circle. It is a felted plum pad with the
+   WhatsApp glyph pressed into it, so it belongs to this shop instead of looking
+   like a plugin someone installed. The glyph itself is left completely intact,
+   because the whole value of that mark is being recognised in a quarter second.
+   ------------------------------------------------------------------------ */
+#wa-float{position:fixed;inset-block-end:20px;inset-inline-end:20px;z-index:60;
+  display:flex;align-items:center;transition:opacity .2s ease,transform .2s ease}
+/* Stood down while a form field anywhere on the page is focused: fixed-position elements sit
+   in the same viewport corner no matter what has scrolled underneath them, so a form whose
+   fields pass through that corner (the checkout form on cart.html is the case that matters,
+   since it is the buying flow) needs the button out of the way rather than on top of the
+   field being typed into. Same idea as body.mega-open standing it down for the mega sheet. */
+body.field-focus #wa-float{opacity:0;pointer-events:none;transform:translateY(8px)}
+/* The drawer is a modal sheet; a floating button on top of its scrim is just a stray tap. */
+body.drawer-open #wa-float{opacity:0;pointer-events:none;transform:translateY(8px)}
+/* Measured, not guessed: store.js checks the button's own box against every heading/field
+   actually in the viewport on scroll/resize and sets this when they overlap. */
+#wa-float.wa-collide{opacity:0;pointer-events:none;transform:translateY(8px)}
+/* The button went through a photographic version first and it was wrong: a photograph shrunk
+   to 62px is mud, and this control has one job that depends entirely on being read instantly.
+   So the mark is drawn, not shot. What keeps it Ellie's rather than a stock plugin badge is
+   the stitched ring, the same topstitch motif as the footer, drawn as an SVG dash array so it
+   stays crisp at any size and rotates slowly on hover like a spool turning. Hovering also
+   opens the circle into a pill and reveals the label, so it can be a quiet mark at rest and an
+   explicit invitation at the moment someone reaches for it. */
+.wa-pad{height:62px;flex:none;border-radius:999px;position:relative;
+  display:flex;align-items:center;gap:0;padding:0;width:62px;
+  background:linear-gradient(155deg,#7E6C93 0%,var(--plum-d) 100%);
+  box-shadow:0 12px 28px rgba(42,35,51,.34), inset 0 2px 0 rgba(255,255,255,.16);
+  transition:width .34s cubic-bezier(.22,1,.36,1),transform .22s cubic-bezier(.34,1.56,.64,1),box-shadow .22s;
+  overflow:hidden}
+/* Pinned to the icon at a FIXED size rather than inset from the pill. Stretched with the pill
+   it stopped being a ring at all and became loose dashes scattered across the button. */
+.wa-ring{position:absolute;inset-block-start:6px;inset-inline-start:6px;width:50px;height:50px;
+  pointer-events:none;
+  fill:none;stroke:var(--oat);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:7 9;opacity:.7;
+  transition:transform .6s ease,opacity .2s;transform-origin:50% 50%}
+.wa-mark{width:28px;height:28px;fill:#fff;flex:none;margin-inline-start:17px;position:relative;z-index:1}
+.wa-label{white-space:nowrap;color:#fff;font-weight:600;font-size:14.5px;letter-spacing:-.01em;
+  padding-inline:11px 20px;opacity:0;transition:opacity .2s ease .08s;position:relative;z-index:1}
+
+#wa-float:hover .wa-pad,#wa-float:focus-visible .wa-pad{width:var(--wa-w,196px);transform:translateY(-2px);
+  box-shadow:0 18px 36px rgba(42,35,51,.42), inset 0 2px 0 rgba(255,255,255,.2)}
+#wa-float:hover .wa-label,#wa-float:focus-visible .wa-label{opacity:1}
+#wa-float:hover .wa-ring{transform:rotate(120deg);opacity:.95}
+#wa-float:active .wa-pad{transform:translateY(0) scale(.985)}
+#wa-float:focus-visible .wa-pad{outline:3px solid var(--oat);outline-offset:3px}
+
+/* Absolutely positioned above the pad rather than laid out beside it in flex flow. Two reasons:
+   (1) as a flex sibling with opacity:0 it still reserved its own width even while invisible,
+   which quietly inflated #wa-float's real (clickable) footprint to ~200px wide and let it sit
+   on top of page content nowhere near the visible paw circle; (2) popping the greeting upward,
+   away from the bottom viewport edge, keeps it clear of headings/inputs that sit low on short
+   pages, instead of sliding out sideways into whatever is next to the button. */
+.wa-bubble{position:absolute;inset-block-end:calc(100% + 12px);inset-inline-end:0;
+  width:max-content;
+  background:#fff;color:var(--ink);border:1px solid var(--hair);border-radius:14px;
+  padding:10px 14px;font-size:13px;font-weight:600;line-height:1.4;max-width:210px;
+  box-shadow:0 10px 24px rgba(42,35,51,.16);
+  opacity:0;transform:translateY(4px) scale(.96);transform-origin:100% 100%;pointer-events:none;
+  transition:opacity .2s,transform .2s}
+[dir="rtl"] .wa-bubble{transform-origin:0 100%}
+#wa-float:hover .wa-bubble,#wa-float.greet .wa-bubble{opacity:1;transform:translateY(0) scale(1)}
+
+/* One slow breath every eight seconds, only while the greeting is up. A button that pulses
+   forever is a button people learn to ignore. */
+@keyframes wa-breathe{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4px) scale(1.06)}}
+#wa-float.greet .wa-pad{animation:wa-breathe 2.4s ease-in-out 2}
+#wa-float.greet .wa-ring{transform:rotate(120deg)}
+
+@media (max-width:560px){
+  /* Moved to the opposite bottom corner on a phone. The hero photograph is composed with its
+     animals on the trailing side, so a button parked there sat on the dog's face — the one part
+     of the picture doing the selling — on the very first screen. The leading side of that
+     photograph is deliberately empty (it is where the headline goes), so the button has the
+     whole corner to itself. Mirrors for free in Arabic: the property is logical, and so is the
+     photograph's own composition. */
+  #wa-float{inset-block-end:14px;inset-inline-start:14px;inset-inline-end:auto}
+  /* The greeting bubble hangs off the button's trailing edge by default, which puts it against
+     the viewport edge once the button moves to the leading corner — it wrapped to six words on
+     six lines. Flipped to hang off the leading edge instead, with room to actually read. */
+  .wa-bubble{inset-inline-start:0;inset-inline-end:auto;transform-origin:0 100%;
+    width:max-content;max-width:min(74vw,240px);font-size:12.5px}
+  [dir="rtl"] .wa-bubble{transform-origin:100% 100%}
+  footer.site{padding-bottom:92px}
+  /* No hover on a phone, so the pill never opens and the circle is the whole control. Every
+     number here is derived from the 56px pad, not carried over from the 62px one: the ring was
+     still drawn at its desktop 50px with a 6px inset, which lands exactly on 56 — so the pad's
+     own `overflow:hidden` shaved the stitching flat along the bottom and trailing edge and the
+     mark read as a cropped badge. 46px at a 5px inset leaves the ring a real margin, and the
+     glyph is centred at (56 - 27) / 2. */
+  .wa-pad{width:56px;height:56px}
+  .wa-ring{inset-block-start:5px;inset-inline-start:5px;width:46px;height:46px;stroke-width:2.2;
+    stroke-dasharray:6 8}
+  .wa-mark{width:27px;height:27px;margin-inline-start:14.5px}
+  .wa-label{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  #wa-float.greet .wa-pad{animation:none}
+  .wa-pad,.wa-bubble,.fcol a,.fcta{transition:none}
+}
+
+/* page shells */
+.page-head{padding:28px 4vw 6px}
+.page-head h1{font-size:28px;font-weight:600;letter-spacing:-.02em}
+.page-head p{color:var(--mut);font-size:14px;margin-top:6px}
+.wrap{padding:0 4vw}
+.narrow{max-width:860px;margin:0 auto;width:100%}
+
+/* shop toolbar */
+.toolbar{display:flex;gap:10px;align-items:center;padding:14px 4vw;flex-wrap:wrap}
+.toolbar select{border:1px solid var(--hair);border-radius:10px;padding:9px 12px;background:#fff;font-size:13.5px;font-weight:600}
+.toolbar .count{font-size:13px;color:var(--mut);font-weight:600;margin-inline-start:auto}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.fchip{border:1px solid var(--hair);border-radius:99px;padding:8px 15px;font-size:13px;font-weight:600;background:#fff}
+.fchip.on{background:var(--green);border-color:var(--green);color:#fff}
+
+/* product page */
+.pd{display:grid;grid-template-columns:1.05fr .95fr;gap:36px;padding:26px 4vw;align-items:start}
+/* The packshots are square, shot edge to edge on a lavender ground. A fixed 420px box with
+   26px of padding letterboxed them into a small tile floating in a larger empty tile, which
+   made every product look smaller and cheaper than the photograph actually is. Squared off,
+   filled, no inner padding: the photo IS the panel. `aspect-ratio` keeps it square at every
+   width so the two columns stay level, and `cover` crops the ground rather than the product,
+   which is safe because the subject is centred in all 129 photographs. */
+.gallery .main{background:var(--soft);border:1px solid var(--hair);border-radius:20px;aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.gallery .main img{width:100%;height:100%;object-fit:cover;display:block}
+.thumbs{display:flex;gap:10px;margin-top:12px}
+.thumbs button{width:70px;height:70px;border-radius:12px;background:var(--soft);border:1px solid var(--hair);overflow:hidden;padding:6px}
+.thumbs button.on{border-color:var(--green)}
+.thumbs img{width:100%;height:100%;object-fit:contain}
+.pd h1{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.pd .brand{font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.pd .price{font-size:26px;margin-top:12px}
+.pd .price s{font-size:16px}
+.pd .desc{margin-top:14px;color:#42544a;font-size:14.5px;line-height:1.7;white-space:pre-line}
+.optgroup{margin-top:18px}
+.optgroup .lbl{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);margin-bottom:8px}
+.optrow{display:flex;gap:8px;flex-wrap:wrap}
+.opt{border:1px solid var(--hair);border-radius:10px;padding:9px 16px;font-size:13.5px;font-weight:600;background:#fff}
+.opt.on{border-color:var(--green);background:#E4F0E1;color:var(--green-d)}
+.opt:disabled{opacity:.35;text-decoration:line-through}
+.qtyrow{display:flex;gap:12px;align-items:center;margin-top:22px;flex-wrap:wrap}
+.qty{display:inline-flex;align-items:center;border:1px solid var(--hair);border-radius:12px;overflow:hidden}
+.qty button{width:40px;height:46px;font-size:19px;font-weight:600;background:var(--soft)}
+.qty input{width:52px;text-align:center;border:none;font-weight:600;font-size:15px;outline:none}
+.qty:has(input:focus-visible){outline:2px solid var(--green);outline-offset:2px;border-radius:8px}
+.stockline{margin-top:12px;font-size:13px;font-weight:600}
+.stockline.ok{color:var(--green-d)} .stockline.low{color:var(--tang)} .stockline.out{color:var(--red)}
+.meta-line{margin-top:16px;font-size:12.5px;color:var(--mut)}
+
+/* cart / checkout */
+.cartgrid{display:grid;grid-template-columns:1.4fr .9fr;gap:28px;padding:20px 4vw;align-items:start}
+.cartbox,.panel{border:1px solid var(--hair);border-radius:18px;background:#fff;overflow:hidden}
+.citem{display:grid;grid-template-columns:78px 1fr auto;gap:14px;padding:16px;border-bottom:1px solid var(--line);align-items:center}
+.citem:last-child{border-bottom:none}
+.citem .im{width:78px;height:78px;border-radius:12px;background:var(--soft);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.citem .im img{width:100%;height:100%;object-fit:contain;padding:8px}
+.citem h4{font-size:14.5px;font-weight:600}
+.citem .v{font-size:12px;color:var(--mut);margin-top:2px}
+.citem .p{font-size:14px;font-weight:600;margin-top:6px}
+.citem .right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.citem .rm{font-size:12px;color:var(--red);font-weight:600}
+.qty.sm button{width:30px;height:34px;font-size:15px}
+.qty.sm input{width:38px;font-size:13px}
+.panel{padding:20px}
+.panel h3{font-size:17px;font-weight:600;margin-bottom:14px}
+.sumline{display:flex;justify-content:space-between;font-size:14px;padding:7px 0;color:#42544a;font-weight:600}
+.sumline.total{border-top:1px solid var(--hair);margin-top:8px;padding-top:14px;font-size:17px;font-weight:600;color:var(--ink)}
+/* scroll-margin so a focused field never gets scrolled flush to the viewport edge (mobile
+   browsers auto-scroll a focused field into view above the keyboard) into the corner the
+   floating WhatsApp button lives in; matches the button's own footprint plus its inset. */
+.field{margin-bottom:12px;scroll-margin-block-end:96px}
+.field label{display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:6px}
+.field input,.field textarea,.field select{width:100%;border:1px solid var(--hair);border-radius:11px;padding:11px 13px;font-size:14px;outline:none;background:#fff;scroll-margin-block-end:96px}
+.field input:focus-visible,.field textarea:focus-visible,.field select:focus-visible{outline:2px solid var(--green);outline-offset:1px}
+
+/* Every page opens on the announcement bar, then the header, then the category bar, before a
+   keyboard or screen-reader user ever reaches the actual page content — this lets them jump
+   straight there. Hidden until it receives focus, same pattern as every accessible site uses. */
+.skip-link{position:absolute;inset-inline-start:12px;top:-60px;z-index:100;background:var(--plum-d);color:#fff;
+  padding:10px 16px;border-radius:10px;font-weight:600;font-size:14px;text-decoration:none;
+  transition:top .15s ease}
+.skip-link:focus{top:12px}
+.field input:focus,.field textarea:focus{border-color:var(--green)}
+.payopt{display:flex;gap:10px;margin:6px 0 14px}
+.payopt button{flex:1;border:1px solid var(--hair);border-radius:12px;padding:13px;font-size:13.5px;font-weight:600;background:#fff;text-align:center}
+.payopt button.on{border-color:var(--green);background:#E4F0E1;color:var(--green-d)}
+.err{background:#FDECEC;color:#8f2323;border:1.5px solid #F3C8C8;border-radius:11px;padding:11px 14px;font-size:13.5px;font-weight:600;margin-bottom:12px;display:none}
+.empty{padding:56px 20px 64px;text-align:center;color:var(--mut)}
+/* An empty cart or a search with no hits used to be one emoji on white, which is precisely
+   where a shop stops looking staffed. The photograph carries it; the emoji stays as the
+   fallback the error handler restores if the file ever goes missing. */
+.empty img.art{width:min(340px,74vw);aspect-ratio:4/3;object-fit:cover;border-radius:22px;
+  margin:0 auto 22px;border:1px solid var(--hair);box-shadow:0 14px 34px rgba(42,35,51,.10)}
+.empty .e{font-size:44px;margin-bottom:12px}
+.empty p{font-weight:600;margin-bottom:18px;color:var(--ink);font-size:16.5px}
+.empty p .sub{font-weight:500;color:var(--mut);font-size:14.5px}
+
+/* order confirmation + tracking */
+.confirm{max-width:560px;margin:40px auto;text-align:center;padding:0 4vw}
+/* The tracking page opened with a 📦 in a circle on white. It now opens with the same box and
+   waiting dog used by the third ordering step, which is literally the moment the customer on
+   this page is waiting for. */
+.track-art{width:min(420px,86%);aspect-ratio:4/3;object-fit:cover;border-radius:22px;
+  margin:0 auto 22px;border:1px solid var(--hair);box-shadow:0 16px 38px rgba(42,35,51,.12)}
+.confirm .badge{width:74px;height:74px;border-radius:50%;background:#E4F0E1;border:2px solid var(--green);display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto 18px}
+.confirm h1{font-size:26px;font-weight:600}
+.confirm .num{font-size:20px;font-weight:600;color:var(--green-d);background:var(--soft);border:1.5px dashed var(--green);border-radius:12px;padding:12px;margin:16px 0}
+.confirm p{color:var(--mut);font-size:14.5px;line-height:1.65}
+.cliqbox{background:#FFF7E6;border:1.5px solid #F2DBA6;border-radius:12px;padding:14px;font-size:14px;margin-top:14px;font-weight:600}
+.timeline{max-width:560px;margin:26px auto;padding:0 4vw}
+.tstep{display:flex;gap:14px;padding:14px 0;border-inline-start:2.5px solid var(--line);margin-inline-start:12px;padding-inline-start:22px;position:relative}
+.tstep::before{content:"";position:absolute;inset-inline-start:-8px;top:20px;width:13px;height:13px;border-radius:50%;background:var(--line)}
+.tstep.done::before{background:var(--green)}
+.tstep.done{border-color:var(--green)}
+.tstep .tt{font-weight:600;font-size:14.5px}
+.tstep .td{font-size:12px;color:var(--mut);margin-top:2px}
+
+/* toast */
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--ink);color:#fff;font-size:14px;font-weight:600;padding:13px 22px;border-radius:12px;transition:transform .25s;z-index:200;display:flex;gap:10px;align-items:center;max-width:90vw}
+#toast.show{transform:translateX(-50%) translateY(0)}
+#toast .tick{color:var(--yellow)}
+
+/* skeleton */
+.skel{background:linear-gradient(90deg,var(--soft) 25%,#eef3ec 50%,var(--soft) 75%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:12px}
+@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr}
+  .side{grid-template-rows:none;grid-template-columns:1fr 1fr}
+  .pd{grid-template-columns:1fr}
+  .cartgrid{grid-template-columns:1fr}
+  /* On a phone the photo is the whole first screen: full-bleed to the viewport edges,
+     no card border, no rounding. Squared off it fills the width and stops just short of
+     pushing the name and price below the fold. */
+  .gallery{margin:-26px -4vw 0}
+  .gallery .main{border-radius:0;border-inline-width:0;border-top:0}
+  .nav{flex-wrap:wrap}
+  .search{order:3;flex-basis:100%}
+}
+
+/* ---------- phone drawer (see buildDrawer() in store.js) ----------
+   Desktop has the mega menu; this is its touch counterpart, and the home for the two controls
+   the phone header had to give up (language, Track order). Hidden entirely above 760px — the
+   burger is `display:none` there, so the markup costs a desktop visitor nothing but bytes. */
+.burger{display:none;flex-direction:column;justify-content:center;gap:4px;width:38px;height:38px;
+  border:1px solid var(--hair);border-radius:10px;background:var(--bg);flex:none;padding:0 9px}
+.burger span{display:block;height:2px;border-radius:2px;background:var(--ink);transition:transform .2s var(--e,ease),opacity .2s ease}
+.burger span:nth-child(1){width:100%}
+.burger span:nth-child(2){width:72%}
+.burger span:nth-child(3){width:100%}
+body.drawer-open .burger span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+body.drawer-open .burger span:nth-child(2){opacity:0}
+body.drawer-open .burger span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+
+.drawer-scrim{position:fixed;inset:0;z-index:70;background:rgba(42,35,51,.45);opacity:0;
+  pointer-events:none;transition:opacity .22s ease}
+.drawer-scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;inset-block:0;inset-inline-start:0;z-index:71;width:86vw;max-width:340px;
+  background:var(--bg);display:flex;flex-direction:column;overflow:hidden;
+  border-inline-end:1px solid var(--line);box-shadow:0 0 60px rgba(42,35,51,.3);
+  transform:translateX(-102%);transition:transform .26s cubic-bezier(.22,.61,.36,1);visibility:hidden}
+[dir="rtl"] .drawer{transform:translateX(102%)}
+.drawer.on{transform:none;visibility:visible}
+.dr-top{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:14px 16px;border-bottom:1px solid var(--line);background:var(--soft)}
+.dr-top .logo{font-size:18px}
+.dr-top .logo img.brandmark{height:34px}
+.dr-x{width:36px;height:36px;border-radius:99px;border:1px solid var(--hair);background:var(--bg);
+  font-size:15px;line-height:1;flex:none}
+.dr-body{flex:1;overflow-y:auto;padding:14px 16px 26px;-webkit-overflow-scrolling:touch}
+.dr-body h3{font-size:11.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--mut);margin:20px 0 9px}
+[dir="rtl"] .dr-body h3{letter-spacing:0}
+.dr-deals{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--green-d);color:#fff;border-radius:13px;padding:13px 15px;font-size:14.5px;font-weight:600}
+.dr-deals span{font-size:12.5px;font-weight:600;color:var(--yellow)}
+.dr-cats{display:flex;flex-direction:column;gap:7px}
+.dr-cat{display:flex;align-items:center;gap:11px;border:1px solid var(--hair);border-radius:13px;
+  padding:8px;background:var(--bg);transition:border-color .15s,transform .15s}
+.dr-cat:active{transform:scale(.99)}
+.dr-cat .dc-art{width:52px;height:52px;flex:none;border-radius:10px;overflow:hidden;background:var(--soft);
+  display:flex;align-items:center;justify-content:center}
+.dr-cat .dc-art img{width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.dr-cat .dc-art .em{font-size:22px}
+.dr-cat .dc-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dr-cat .dc-t b{font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+.dr-cat .dc-t span{font-size:12px;color:var(--mut)}
+.dr-links{display:flex;flex-direction:column;gap:7px}
+.dr-links a{display:flex;align-items:center;gap:9px;border:1px solid var(--hair);border-radius:12px;
+  padding:12px 14px;font-size:14.5px;font-weight:600}
+.dr-links .dr-n{margin-inline-start:auto;background:var(--tang);color:#fff;border-radius:99px;
+  min-width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:600;padding:0 6px}
+.dr-lang{width:100%;border:1px solid var(--hair);border-radius:12px;padding:12px 14px;
+  font-size:14.5px;font-weight:600;background:var(--bg);text-align:start}
+.dr-wa{display:block;text-align:center;background:var(--green);color:#fff;border-radius:12px;
+  padding:13px 14px;font-size:14.5px;font-weight:600}
+.dr-tel{display:block;text-align:center;margin-top:8px;font-size:14px;font-weight:600;color:var(--green-d)}
+
+/* On a phone the header was five stacked bands — announcement, logo, actions, search, categories
+   — and ate the whole first screen before a single product appeared. It keeps everything that
+   does work on a phone (the search field and the scrolling category bar) and sheds the width
+   that does not: the chip LABELS. `.hide-sm` drops the words "Track order" and "Cart" so both
+   become their emoji plus the live count, which is how a phone shop header reads anyway. The
+   links themselves are untouched — nothing here removes a destination, and "Track order" is in
+   the footer's Help column as well. */
+@media (max-width:760px){
+  /* Two lines at most, clamped rather than truncated: a single line cut the sentence mid-word
+     ("Same-da…"), which reads as a rendering fault rather than as a shortened line. */
+  .announce{padding:7px 12px;font-size:11.5px;line-height:1.35;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .burger{display:flex}
+  .nav{gap:10px;padding:10px 4vw}
+  /* The cart belongs in the corner. Without this the actions sit against the logo, because the
+     search field — the flex item that would otherwise fill the gap — has wrapped to its own
+     line below. Logical, so Arabic puts it in the opposite corner without a second rule. */
+  .nav-actions{margin-inline-start:auto}
+  .logo{font-size:18px;gap:7px}
+  .logo img.brandmark{height:32px}
+  .nav-actions{gap:6px;font-size:13px}
+  /* One height for both ends of the row — the burger is a fixed box and the chips were sized by
+     their padding, so they sat a couple of pixels apart and the row read as slightly crooked. */
+  .burger{width:40px;height:40px}
+  .nav-actions .chip{height:40px;padding:0 12px;border-radius:11px}
+  /* Both of these moved into the drawer. The cart is the one action that has to stay in the
+     header — it is the only place a shopper can see, at a glance, that the thing they just
+     tapped actually went in. */
+  .nav-actions #lang-toggle,.nav-actions .chip.track{display:none}
+  .hide-sm{display:none}
+  .search{padding:0 5px 0 12px}
+  .search input{padding:9px 0;font-size:13.5px}
+  .search button{padding:6px 12px;font-size:12.5px}
+  .catbar{padding:9px 4vw;gap:17px;font-size:13px}
+}
+@media (max-width:560px){
+  .side{grid-template-columns:1fr}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+}
+
+
+/* Drawn product art — shown when a product has no photograph yet. Scoped to the card's image
+   well so it cannot collide with .promo .art, which is a different thing entirely. */
+.card .img .art{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0}
+/* The badge has to sit above the drawn art. Raise its z-index only — it must stay
+   position:absolute, because .card .img is a flex container and a relatively-positioned badge
+   becomes a flex ITEM, competing with the photo for width and squeezing it to nothing. */
+.card .img .b{z-index:2}
+
+
+/* ============================================================================
+   HOMEPAGE, BELOW THE FOLD
+   Four sections added after the hero: starter kits, what customers say, the
+   delivery band, and the FAQ. All four read their content from settings so
+   Maryam owns every word in admin, and all four render sensible built-in
+   defaults when she has not touched them yet. Nothing here uses a countdown,
+   a scarcity claim or a fake review count; in this market the things that close
+   a sale are delivery, cash on delivery, and a phone somebody answers.
+   ========================================================================= */
+
+/* ---- starter kits ---- */
+.bundles{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:8px 4vw 0}
+.bundle{position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:196px;
+  border-radius:18px;overflow:hidden;border:1px solid var(--hair);padding:20px 22px;
+  transition:transform .15s,box-shadow .15s}
+.bundle:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(42,35,51,.10)}
+/* The photo is faded into the card rather than cropped against a hard edge, so a kit with a
+   photograph and a kit with only an emoji still read as the same family of card. */
+/* Logical, not physical, insets. `inset:0 0 0 auto` pinned the photo to the physical right in
+   BOTH directions, so in Arabic the text — which correctly moves to the right — landed on top of
+   the photograph while the left half of the card sat empty. The RTL mask rule immediately below
+   was already written for a mirrored layout; only the position was never flipped to match. */
+.bundle img{position:absolute;inset-block:0;inset-inline-end:0;inset-inline-start:auto;
+  width:54%;height:100%;object-fit:cover;z-index:0;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 40%);
+  mask-image:linear-gradient(to right,transparent 0,#000 40%)}
+[dir="rtl"] .bundle img{-webkit-mask-image:linear-gradient(to left,transparent 0,#000 40%);
+  mask-image:linear-gradient(to left,transparent 0,#000 40%)}
+.bundle .em{position:absolute;inset-inline-end:18px;bottom:16px;font-size:46px;opacity:.9;z-index:0}
+.bundle .t,.bundle .d,.bundle .go{position:relative;z-index:1}
+.bundle .t{font-size:18px;font-weight:600;letter-spacing:-.01em;max-width:13ch;line-height:1.2}
+.bundle .d{font-size:12.5px;line-height:1.5;margin-top:7px;max-width:21ch;opacity:.8}
+.bundle .go{font-size:12.5px;font-weight:600;margin-top:13px}
+
+/* ---- what customers say ---- */
+.says{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:8px 4vw 0}
+.say{background:var(--soft);border:1px solid var(--hair);border-radius:16px;padding:20px 22px;
+  display:flex;flex-direction:column}
+.say .stars{color:var(--tang);font-size:12px;letter-spacing:2.5px}
+.say .q{font-size:14.5px;line-height:1.6;font-weight:600;margin-top:9px}
+.say .w{display:flex;align-items:center;gap:11px;margin-top:auto;padding-top:15px}
+.say .av{width:44px;height:44px;border-radius:99px;background:var(--green);color:#fff;flex:none;
+  display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:600}
+/* The avatar is the customer's pet, not the customer. Honest, and far more on-brand than a
+   stock headshot would be for a shop whose customers are mostly here about the animal. */
+.say .av.ph{object-fit:cover;border:2px solid #fff;box-shadow:0 3px 10px rgba(42,35,51,.16)}
+.say .n{font-size:13px;font-weight:600;line-height:1.3}
+.say .p{font-size:11.5px;color:var(--mut);line-height:1.3}
+
+/* ---- delivery band ---- */
+.deliv{margin:34px 4vw 0;border:1px solid var(--hair);border-radius:20px;padding:28px 32px;
+  background:var(--soft);display:grid;grid-template-columns:1.05fr 1fr;gap:28px;align-items:center}
+.deliv h2{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.deliv .lede{font-size:14px;color:#4a4356;line-height:1.6;margin-top:9px;max-width:46ch}
+.areas{display:flex;flex-wrap:wrap;gap:7px;margin-top:15px}
+.area{background:#fff;border:1px solid var(--hair);border-radius:99px;padding:6px 13px;
+  font-size:12px;font-weight:600}
+.facts{display:grid;gap:10px}
+.fact{display:flex;justify-content:space-between;align-items:baseline;gap:14px;background:#fff;
+  border:1px solid var(--hair);border-radius:12px;padding:13px 16px}
+.fact b{font-size:13px;font-weight:600}
+.fact span{font-size:13px;color:var(--mut);text-align:end;font-weight:600}
+
+/* ---- faq ---- */
+.faq{padding:8px 4vw 0;display:grid;gap:10px}
+.faq details{border:1px solid var(--hair);border-radius:14px;background:#fff;overflow:hidden}
+.faq summary{list-style:none;cursor:pointer;padding:16px 19px;font-size:14.5px;font-weight:600;
+  display:flex;justify-content:space-between;align-items:center;gap:16px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font-size:20px;font-weight:600;color:var(--green);flex:none;line-height:1}
+.faq details[open] summary::after{content:"\2212"}
+.faq .a{padding:0 19px 17px;font-size:13.5px;line-height:1.65;color:#4a4356;max-width:70ch}
+
+@media (max-width:900px){
+  .bundles{grid-template-columns:1fr}
+  .bundle{min-height:150px}
+  .says{grid-template-columns:1fr}
+  .deliv{grid-template-columns:1fr;padding:24px 22px}
+}
+
+/* ---------- drawn icons (ICON/icon() in store.js) ---------- */
+.ic{flex:none;display:block}
+.chip .ic{opacity:.85}
+.chip.cart .ic{opacity:1}
+.dr-links a .ic{opacity:.75}
+.dr-deals b{display:inline-flex;align-items:center;gap:9px}
+.dr-deals .ic{opacity:.9}

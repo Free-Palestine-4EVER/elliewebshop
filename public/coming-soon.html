@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ellie - opening soon in Amman</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/brand/ellie-favicon.png" type="image/png">
+<!-- Same two faces as the shop behind it, self-hosted: the door is the first thing a
+     visitor sees, and it should already be in the shop's voice. -->
+<link rel="stylesheet" href="/assets/fonts.css">
+<!--
+  The pre-launch door. `server.py` serves THIS page in place of every storefront page and
+  refuses every public API until the visitor posts the invitation code to /api/invite, so the
+  shop is genuinely unreachable, not merely hidden — the catalogue never leaves the server.
+
+  Deliberately standalone: no store.css, no store.js, no /api/store call. Those would either
+  leak data or 403 behind the gate, and this page has to render before the shop exists to the
+  browser. It carries its own copy of the felted palette and its own EN/AR strings.
+-->
+<style>
+  :root{
+    --lav:#E9E7F5; --lav-line:#DFDCEA; --plum:#6B5B7B; --plum-d:#33294A;
+    --apricot:#C08267; --oat:#DCCDB4; --ink:#2A2333; --mut:#7C7389; --red:#C0504A;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{height:100%}
+  body{
+    min-height:100%;background:var(--lav);color:var(--ink);
+    font-family:"IBM Plex Sans Arabic",Inter,"Avenir Next","Helvetica Neue",Arial,sans-serif;
+    font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased;
+    display:flex;flex-direction:column;
+  }
+  img{max-width:100%;display:block}
+  button{font:inherit;border:none;cursor:pointer;color:inherit}
+  input{font:inherit;color:var(--ink)}
+
+  /* The hero photograph is a background rather than an <img> so the veil that keeps the copy
+     readable can sit over it without a stacking-context fight, and so a 404 leaves the plain
+     lavender ground the page was designed on rather than a broken-image gap. */
+  .door{
+    flex:1;display:flex;flex-direction:column;
+    background:var(--lav) url('/assets/brand/wool/felt-hero-wide-v2.avif') center/cover no-repeat;
+  }
+  @media (max-width:760px){
+    .door{background-image:url('/assets/brand/wool/felt-hero-tall-v2.avif')}
+  }
+  .veil{
+    flex:1;display:flex;flex-direction:column;
+    background:linear-gradient(180deg,rgba(233,231,245,.42) 0%,rgba(233,231,245,.62) 45%,rgba(233,231,245,.88) 100%);
+  }
+
+  .top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 5vw}
+  .logo{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:600;letter-spacing:-.01em}
+  .logo img{height:44px;width:auto;flex:none}
+  .lang{
+    border:1px solid rgba(51,41,74,.14);background:rgba(255,255,255,.75);
+    border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:500;
+  }
+
+  .mid{flex:1;display:flex;align-items:center;justify-content:center;padding:24px 5vw 40px}
+  .card{
+    width:100%;max-width:620px;text-align:center;
+    background:rgba(255,255,255,.82);border:1px solid rgba(51,41,74,.08);border-radius:26px;
+    padding:44px 30px;backdrop-filter:blur(8px);
+    box-shadow:0 30px 70px -40px rgba(42,35,51,.55);
+  }
+  .eyebrow{font-size:11.5px;font-weight:600;letter-spacing:.18em;text-transform:uppercase;color:var(--apricot)}
+  [dir="rtl"] .eyebrow{letter-spacing:0}
+  h1{margin-top:18px;font-family:"Markazi Text","Iowan Old Style",Georgia,serif;
+    font-size:clamp(34px,6vw,54px);line-height:1.02;font-weight:600;letter-spacing:0}
+  [dir="rtl"] h1{line-height:1.25}
+  .sub{margin:16px auto 0;max-width:46ch;font-size:16px;line-height:1.7;color:var(--mut)}
+
+  form{margin-top:30px}
+  .flabel{display:block;font-size:13px;font-weight:600;color:var(--mut)}
+  .row{display:flex;gap:9px;margin:10px auto 0;max-width:430px}
+  .row input{
+    flex:1;min-width:0;text-align:center;letter-spacing:.06em;text-transform:uppercase;
+    border:1px solid rgba(51,41,74,.16);background:#fff;border-radius:999px;padding:0 18px;min-height:50px;
+    font-size:15px;font-weight:600;outline:none;
+  }
+  .row input:focus{border-color:var(--plum)}
+  .row input.bad{border-color:var(--red)}
+  .row input::placeholder{letter-spacing:normal;text-transform:none;font-weight:500;color:#A9A2B4}
+  .row button{background:var(--ink);color:#fff;border-radius:999px;padding:0 24px;min-height:50px;
+    font-size:14.5px;font-weight:600;flex:none;transition:background .2s,transform .2s}
+  .row button:hover{background:var(--plum);transform:translateY(-1px)}
+  .row button:disabled{opacity:.6;cursor:default}
+  .msg{min-height:22px;margin-top:10px;font-size:13.5px;font-weight:600}
+  .msg.err{color:var(--red)}
+  .msg.ok{color:#3D7A5A}
+
+  .bottom{padding:0 5vw 26px;text-align:center;font-size:13px;color:var(--mut)}
+  .bottom a{color:var(--plum);font-weight:700;text-decoration:none}
+  @media (max-width:520px){
+    .card{padding:34px 20px}
+    .row{flex-direction:column}
+  }
+</style>
+</head>
+<body>
+<div class="door">
+<div class="veil">
+
+  <div class="top">
+    <span class="logo">
+      <img src="/assets/brand/ellie-mark.png" alt="">
+      <span data-k="brand">Ellie</span>
+    </span>
+    <button class="lang" id="lang" type="button">العربية</button>
+  </div>
+
+  <div class="mid">
+    <div class="card">
+      <p class="eyebrow" data-k="eyebrow"></p>
+      <h1 data-k="title"></h1>
+      <p class="sub" data-k="body"></p>
+
+      <form id="gate" autocomplete="off">
+        <label class="flabel" for="code" data-k="label"></label>
+        <div class="row">
+          <input id="code" name="code" type="text" dir="ltr" autocapitalize="characters"
+                 spellcheck="false" autocomplete="off" required>
+          <button type="submit" id="go"></button>
+        </div>
+        <p class="msg" id="msg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+
+  <div class="bottom">
+    <span data-k="ask"></span>
+    <a id="wa" data-k="wa" href="#" hidden></a>
+  </div>
+
+</div>
+</div>
+
+<script>
+(function(){
+  // Two languages, same shape as the shop's own `copy.js` table. Kept here rather than loaded
+  // from /assets/copy.js because that file is the whole 133-key catalogue and this page needs
+  // eight strings — and because it must render even if the gate is refusing asset-adjacent
+  // requests.
+  var T = {
+    en:{
+      brand:"Ellie",
+      eyebrow:"Opening soon in Amman",
+      title:"Everything your pet needs is being put on the shelves.",
+      body:"Food, toys, grooming and health, picked with real pets in mind — cash on delivery, and a real person on the phone. We are almost ready to open the doors.",
+      label:"Have an invitation code?",
+      ph:"Invitation code",
+      go:"Enter the shop",
+      ask:"Questions?",
+      wa:"Message us on WhatsApp",
+      bad:"That code isn't right. Check it and try again.",
+      ok:"Welcome in — opening the shop…",
+      off:"Something went wrong. Try once more.",
+      other:"العربية"
+    },
+    ar:{
+      brand:"إيلي",
+      eyebrow:"نفتح قريبًا في عمّان",
+      title:"كل ما يحتاجه حيوانك الأليف يُرتَّب على الرفوف الآن.",
+      body:"طعام وألعاب ومستلزمات عناية وصحة، مختارة بعناية لحيوانات حقيقية — الدفع عند الاستلام، وشخص حقيقي يردّ على الهاتف. اقتربنا من فتح الأبواب.",
+      label:"معك رمز دعوة؟",
+      ph:"رمز الدعوة",
+      go:"ادخل المتجر",
+      ask:"عندك سؤال؟",
+      wa:"راسلنا على واتساب",
+      bad:"الرمز غير صحيح. تأكّد منه وحاول مرة أخرى.",
+      ok:"أهلًا بك — نفتح لك المتجر…",
+      off:"صار خطأ ما. حاول مرة أخرى.",
+      other:"English"
+    }
+  };
+
+  // Same key the storefront uses, so a visitor who picked Arabic before the gate went up keeps
+  // Arabic here, and keeps it again once they are through the door.
+  var lang = localStorage.getItem("ae_lang") === "ar" ? "ar" : "en";
+  var msgEl = document.getElementById("msg");
+  var input = document.getElementById("code");
+
+  function paint(){
+    var t = T[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.title = lang === "ar" ? "إيلي - نفتح قريبًا في عمّان" : "Ellie - opening soon in Amman";
+    document.querySelectorAll("[data-k]").forEach(function(el){
+      var v = t[el.getAttribute("data-k")];
+      if (v) el.textContent = v;
+    });
+    input.placeholder = t.ph;
+    document.getElementById("go").textContent = t.go;
+    document.getElementById("lang").textContent = t.other;
+    msgEl.textContent = "";
+    msgEl.className = "msg";
+  }
+
+  document.getElementById("lang").addEventListener("click", function(){
+    lang = lang === "ar" ? "en" : "ar";
+    localStorage.setItem("ae_lang", lang);
+    paint();
+  });
+
+  input.addEventListener("input", function(){
+    input.classList.remove("bad");
+    msgEl.textContent = "";
+    msgEl.className = "msg";
+  });
+
+  document.getElementById("gate").addEventListener("submit", function(e){
+    e.preventDefault();
+    var btn = document.getElementById("go");
+    btn.disabled = true;
+
+    fetch("/api/invite", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({code: input.value})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, j:j}; }); })
+      .then(function(res){
+        btn.disabled = false;
+        if (res.ok && res.j.ok) {
+          msgEl.textContent = T[lang].ok;
+          msgEl.className = "msg ok";
+          // The cookie is already set by the response; a reload is what actually opens the shop.
+          setTimeout(function(){ location.replace("/"); }, 500);
+        } else {
+          input.classList.add("bad");
+          input.select();
+          msgEl.textContent = T[lang].bad;
+          msgEl.className = "msg err";
+        }
+      })
+      .catch(function(){
+        btn.disabled = false;
+        msgEl.textContent = T[lang].off;
+        msgEl.className = "msg err";
+      });
+  });
+
+  // The WhatsApp number is the one piece of live data this page shows. It is public contact
+  // info, not catalogue, so `/api/contact` serves it from behind the gate; if the request fails
+  // the link simply stays hidden and the line reads as a plain question.
+  fetch("/api/contact").then(function(r){ return r.json(); }).then(function(c){
+    if (!c || !c.whatsapp) return;
+    var a = document.getElementById("wa");
+    a.href = "https://wa.me/" + String(c.whatsapp).replace(/\D/g, "");
+    a.hidden = false;
+  }).catch(function(){});
+
+  paint();
+})();
+</script>
+</body>
+</html>

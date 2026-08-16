@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ellie - Admin</title>
+<link rel="icon" href="/assets/brand/ellie-favicon.png" type="image/png">
+<!-- Installable dashboard. Maryam runs the shop from a phone in a stockroom, so the admin is a
+     PWA: home-screen icon, standalone window, no browser chrome eating the top 90px. The
+     service worker caches the shell only and never the API, so what she reads is always live. -->
+<link rel="manifest" href="/admin/manifest.webmanifest">
+<meta name="theme-color" content="#264132">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ellie">
+<link rel="apple-touch-icon" href="/assets/brand/ellie-icon-512.png">
+<style>
+  :root{
+    --bg:#F3F7F1; --card:#FFFFFF; --ink:#1E2B24; --mut:#6B7A6E; --line:#DDE6DA;
+    --green:#2F5D48; --green-d:#264132; --green-soft:#E4F0E1;
+    --tang:#C97B4A; --yellow:#E9CD8B; --red:#D64545; --red-soft:#FDECEC;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:var(--bg);color:var(--ink);font-family:Inter,"Avenir Next","Helvetica Neue",Arial,sans-serif;font-size:14px}
+  a{color:inherit;text-decoration:none}
+  button{font:inherit;border:none;background:none;cursor:pointer;color:inherit}
+  input,select,textarea{font:inherit;color:var(--ink)}
+  ::placeholder{color:#9fb0a4}
+
+  /* Standing warning that edits are landing on this server only. Deliberately loud and
+     deliberately not dismissible: the moment it can be clicked away it stops being true. */
+  #sync-warn{position:fixed;top:0;left:0;right:0;z-index:90;background:var(--red);color:#fff;
+    padding:10px 18px;font-size:13px;font-weight:700;line-height:1.45;text-align:center}
+  #sync-warn span{font-weight:600;opacity:.92}
+  body.has-sync-warn #shell aside{padding-top:44px}
+  body.has-sync-warn #view{padding-top:44px}
+
+  /* ---------- login ---------- */
+  #login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:100}
+  .login-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:38px;width:min(92vw,400px);box-shadow:0 20px 50px rgba(29,41,33,.08);text-align:center}
+  .login-card img.mark{height:84px;width:auto;margin:0 auto 12px;display:block}
+  .login-card h1{font-size:20px;font-weight:800}
+  .login-card p{color:var(--mut);font-size:13px;margin-top:6px}
+  .login-card input{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:13px 15px;font-size:15px;margin-top:20px;outline:none;text-align:center;letter-spacing:.06em}
+  .login-card input:focus{border-color:var(--green)}
+  .login-card .err{color:var(--red);font-size:13px;font-weight:600;margin-top:10px;display:none}
+
+  /* ---------- shell ---------- */
+  #shell{display:none;min-height:100vh}
+  aside{position:fixed;top:0;bottom:0;inset-inline-start:0;width:224px;background:#1B2E25;color:#cfd8d0;display:flex;flex-direction:column;z-index:50}
+  .side-logo{display:flex;align-items:center;gap:10px;padding:20px 18px;color:#fff;font-weight:800;font-size:16px;letter-spacing:-.01em}
+  .side-logo img.mark{height:34px;width:auto;flex:none}
+  .side-logo .sub{display:block;font-size:9.5px;font-weight:600;color:#8fa295;letter-spacing:.14em;text-transform:uppercase}
+  nav.menu{padding:8px 10px;display:flex;flex-direction:column;gap:2px;flex:1}
+  nav.menu a{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:10px;font-weight:600;font-size:13.5px;color:#b9c6bb}
+  nav.menu a:hover{background:rgba(255,255,255,.06);color:#fff}
+  nav.menu a.on{background:var(--green);color:#fff}
+  nav.menu a .n{margin-inline-start:auto;background:var(--tang);color:#fff;font-size:10.5px;font-weight:800;border-radius:99px;min-width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+  .side-foot{padding:14px 18px;border-top:1px solid rgba(255,255,255,.08);font-size:12px;display:flex;flex-direction:column;gap:8px}
+  .side-foot a{color:#8fa295;font-weight:600}
+  .side-foot a:hover{color:#fff}
+
+  main{margin-inline-start:224px;padding:26px 30px 60px;max-width:1200px}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px;flex-wrap:wrap}
+  .topbar h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+  .topbar .crumb{font-size:12.5px;color:var(--mut);font-weight:600;margin-bottom:4px}
+  .topbar .crumb a{color:var(--green-d)}
+
+  /* ---------- primitives ---------- */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--green);color:#fff;font-size:13.5px;font-weight:700;border-radius:11px;padding:11px 20px;transition:filter .15s;white-space:nowrap}
+  .btn:hover{filter:brightness(1.06)}
+  .btn.ghost{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+  .btn.danger{background:var(--red)}
+  .btn.dark{background:var(--ink)}
+  .btn.sm{padding:8px 14px;font-size:12.5px;border-radius:9px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .card h3{font-size:15px;font-weight:800;margin-bottom:14px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .field{margin-bottom:13px;min-width:0}
+  .field label{display:block;font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin-bottom:6px}
+  .field input,.field textarea,.field select{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;outline:none;background:#fff}
+  .field input:focus,.field textarea:focus,.field select:focus{border-color:var(--green)}
+  .field .hint{font-size:11.5px;color:var(--mut);margin-top:5px}
+  .switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-weight:700;font-size:13px;user-select:none}
+  .switch .tr{width:40px;height:23px;border-radius:99px;background:#cdd6ce;position:relative;transition:background .15s;flex:none}
+  .switch .tr::after{content:"";position:absolute;top:2.5px;inset-inline-start:2.5px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .15s}
+  .switch.on .tr{background:var(--green)}
+  .switch.on .tr::after{transform:translateX(17px)}
+  [dir="rtl"] .switch.on .tr::after{transform:translateX(-17px)}
+
+  table{width:100%;border-collapse:collapse}
+  th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);text-align:start;padding:10px 12px;border-bottom:1.5px solid var(--line);font-weight:700}
+  td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  tr.row{cursor:pointer}
+  tr.row:hover td{background:#FAFCF9}
+  .pimg{width:44px;height:44px;border-radius:9px;background:var(--bg);border:1px solid var(--line);object-fit:contain;padding:4px}
+  .tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:800;border-radius:7px;padding:4px 9px;text-transform:uppercase;letter-spacing:.04em}
+  .tag.green{background:var(--green-soft);color:var(--green-d)}
+  .tag.gray{background:#EEF1ED;color:var(--mut)}
+  .tag.orange{background:#FDEEDD;color:#a4581a}
+  .tag.red{background:var(--red-soft);color:#8f2323}
+  .tag.yellow{background:#FFF4D6;color:#7a5c00}
+
+  /* KPIs */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:20px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .kpi .l{font-size:11.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+  .kpi .v{font-size:26px;font-weight:800;margin-top:8px;letter-spacing:-.02em}
+  .kpi .s{font-size:11.5px;color:var(--mut);margin-top:3px;font-weight:600}
+
+  /* tabs */
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .tab{border:1.5px solid var(--line);background:var(--card);border-radius:99px;padding:8px 16px;font-size:13px;font-weight:700;color:var(--mut)}
+  .tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+
+  /* images editor */
+  .imgs{display:flex;gap:10px;flex-wrap:wrap}
+  .imgs .im{width:86px;height:86px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);position:relative;overflow:hidden}
+  .imgs .im img{width:100%;height:100%;object-fit:contain;padding:6px}
+  .imgs .im .x{position:absolute;top:4px;inset-inline-end:4px;width:20px;height:20px;border-radius:50%;background:rgba(29,41,33,.85);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center}
+  .imgs .im .cover{position:absolute;bottom:0;left:0;right:0;background:rgba(38,65,50,.92);color:#fff;font-size:9px;font-weight:800;text-align:center;padding:2px;text-transform:uppercase;letter-spacing:.06em}
+  .imgs .addim{width:86px;height:86px;border-radius:12px;border:2px dashed var(--line);color:var(--mut);font-size:22px;display:flex;align-items:center;justify-content:center;background:var(--card)}
+  .imgs .addim:hover{border-color:var(--green);color:var(--green)}
+
+  /* variants */
+  .vartable input{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;outline:none}
+  .vartable input:focus{border-color:var(--green)}
+  .vartable td{padding:7px 6px}
+  .vartable .vimg{width:34px;height:34px;border-radius:7px;border:1.5px dashed var(--line);background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mut);overflow:hidden;padding:0}
+  .vartable .vimg img{width:100%;height:100%;object-fit:contain}
+
+  .attr-row{display:grid;grid-template-columns:180px 1fr 36px;gap:10px;margin-bottom:10px;align-items:center}
+  .attr-row input{border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px;outline:none;width:100%}
+  .attr-row .del{width:36px;height:36px;border-radius:9px;background:var(--red-soft);color:#8f2323;font-weight:800}
+
+  /* order detail */
+  .ostatus{display:flex;gap:8px;flex-wrap:wrap}
+  .ostatus button{border:1.5px solid var(--line);border-radius:10px;padding:10px 16px;font-size:13px;font-weight:700;background:var(--card)}
+  .ostatus button.on{border-color:var(--green);background:var(--green-soft);color:var(--green-d)}
+  .ostatus button.cancel.on{border-color:var(--red);background:var(--red-soft);color:#8f2323}
+  .oitems .it{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .oitems .it:last-child{border-bottom:none}
+
+  /* toast */
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(90px);background:var(--ink);color:#fff;font-size:13.5px;font-weight:700;padding:12px 22px;border-radius:12px;transition:transform .25s;z-index:300}
+  #toast.show{transform:translateX(-50%) translateY(0)}
+  #toast.error{background:var(--red)}
+
+  .empty-note{padding:40px;text-align:center;color:var(--mut);font-weight:600}
+  .searchbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .searchbar input{border:1.5px solid var(--line);border-radius:11px;padding:10px 14px;font-size:13.5px;outline:none;background:var(--card);min-width:220px}
+  .searchbar input:focus{border-color:var(--green)}
+  .save-bar{position:sticky;bottom:14px;margin-top:18px;background:var(--ink);border-radius:14px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;color:#cfd8d0;box-shadow:0 12px 30px rgba(29,41,33,.25);z-index:20}
+  .save-bar .msg{font-size:13px;font-weight:600}
+
+  @media (max-width:860px){
+    aside{width:64px}
+    aside .side-logo span.txt,nav.menu a .t,.side-foot{display:none}
+    main{margin-inline-start:64px;padding:18px 14px 60px}
+    .grid2,.grid3{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <div class="login-card">
+    <img class="mark" src="/assets/brand/ellie-mark.png" alt="">
+    <h1>Ellie - Store Admin</h1>
+    <p>Enter your passcode to manage the store.</p>
+    <input id="passcode" type="password" placeholder="Passcode" autofocus>
+    <div class="err" id="login-err">Wrong passcode — try again.</div>
+    <button class="btn" style="width:100%;margin-top:14px;padding:13px" id="login-btn">Open dashboard</button>
+  </div>
+</div>
+
+<div id="shell">
+  <div id="sync-warn" style="display:none"></div>
+  <aside>
+    <a class="side-logo" href="#/dashboard">
+      <img class="mark" src="/assets/brand/ellie-mark-cream.png" alt="">
+      <span class="txt">Ellie<span class="sub">Store admin</span></span>
+    </a>
+    <nav class="menu" id="menu">
+      <a href="#/dashboard" data-m="dashboard">📊 <span class="t">Dashboard</span></a>
+      <a href="#/orders" data-m="orders">📦 <span class="t">Orders</span><span class="n" id="new-orders-n" style="display:none">0</span></a>
+      <a href="#/products" data-m="products">🏷 <span class="t">Products</span></a>
+      <a href="#/categories" data-m="categories">🗂 <span class="t">Categories</span></a>
+      <a href="#/appearance" data-m="appearance">🎨 <span class="t">Appearance</span></a>
+      <a href="#/content" data-m="content">📝 <span class="t">Content</span></a>
+      <a href="#/settings" data-m="settings">⚙️ <span class="t">Settings</span></a>
+    </nav>
+    <div class="side-foot">
+      <!-- Hidden until the browser tells us an install is actually possible, so it is never a
+           button that does nothing. -->
+      <a href="#" id="install-btn" style="display:none">⬇ Install app</a>
+      <a href="/" target="_blank">↗ View store</a>
+      <a href="#" id="logout">Log out</a>
+    </div>
+  </aside>
+  <main id="view">
+    <!-- Filled in by checkSync(). Only ever visible when a save could not reach the shared
+         database, so it is never decorative noise. -->
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<!-- Same defaults the storefront renders when settings are empty, so the Appearance editors
+     prefill with the words actually on the page rather than blank boxes. -->
+<!-- The storefront copy catalogue, so the content editor can prefill every field with the
+     exact string the shop currently shows and store only what actually changed. -->
+<script src="/assets/copy.js"></script>
+<script src="/assets/home-defaults.js"></script>
+<script>
+"use strict";
+/* ================= helpers ================= */
+const $ = (s, el) => (el || document).querySelector(s);
+const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (n) => (Math.round((+n || 0) * 100) / 100) + " JD";
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+function toast(msg, isErr) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.classList.toggle("error", !!isErr);
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 2400);
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch("/api/admin" + path, {
+    headers: { "Content-Type": "application/json" },
+    method: opts.method || "GET",
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  if (r.status === 401) { showLogin(); throw new Error("Session expired — log in again."); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Something went wrong");
+  // A write may have succeeded onto this server's disk while failing to reach the shared
+  // database. Re-checking after every write is what makes the banner appear on the save that
+  // actually degraded, rather than on the next full page load.
+  if ((opts.method || "GET") !== "GET") checkSync();
+  return data;
+}
+
+function fileToDataUrl(file) {
+  return new Promise((res, rej) => {
+    const rd = new FileReader();
+    rd.onload = () => res(rd.result);
+    rd.onerror = rej;
+    rd.readAsDataURL(file);
+  });
+}
+async function uploadImage(file) {
+  const dataUrl = await fileToDataUrl(file);
+  const r = await api("/upload", { method: "POST", body: { name: file.name, dataUrl } });
+  return r.url;
+}
+function pickImages(multiple, cb) {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "image/png,image/jpeg,image/webp,image/svg+xml,image/gif";
+  inp.multiple = !!multiple;
+  inp.onchange = async () => {
+    const files = Array.from(inp.files || []);
+    if (!files.length) return;
+    toast("Uploading…");
+    try {
+      const urls = [];
+      for (const f of files) urls.push(await uploadImage(f));
+      cb(urls);
+      toast("✓ Image" + (urls.length > 1 ? "s" : "") + " uploaded");
+    } catch (e) { toast(e.message, true); }
+  };
+  inp.click();
+}
+
+const STATUS_META = {
+  new: ["New", "orange"], preparing: ["Preparing", "yellow"],
+  delivered: ["Delivered", "green"], cancelled: ["Cancelled", "red"],
+};
+const statusTag = (st) => { const m = STATUS_META[st] || [st, "gray"]; return `<span class="tag ${m[1]}">${m[0]}</span>`; };
+const fmtDate = (iso) => (iso || "").replace("T", " · ").slice(0, 18);
+
+/* ================= auth ================= */
+function showLogin() { $("#login").style.display = "flex"; $("#shell").style.display = "none"; }
+function showShell() { $("#login").style.display = "none"; $("#shell").style.display = "block"; route(); refreshBadge(); initInstallUI(); }
+
+/* ---------- installable dashboard ----------
+ * Registered only after the page has loaded so it never competes with the first render, and
+ * only over http on localhost or https, because a service worker is refused on a plain-http
+ * LAN address and the console error looks alarming without being a real problem.
+ *
+ * Chrome fires beforeinstallprompt instead of showing its own button; we stash the event and
+ * surface a real "Install" button in the sidebar. iOS Safari fires nothing at all and needs
+ * Share then Add to Home Screen by hand, so on iOS we show that instruction instead of a
+ * button that could not work. */
+let deferredInstall = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstall = e;
+  const b = document.getElementById("install-btn");
+  if (b) b.style.display = "";
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  const b = document.getElementById("install-btn");
+  if (b) b.style.display = "none";
+  toast("✓ Ellie Admin installed. Open it from your home screen.");
+});
+window.addEventListener("load", () => {
+  if (!("serviceWorker" in navigator)) return;
+  if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") return;
+  navigator.serviceWorker.register("/admin/sw.js", { scope: "/admin" }).catch(() => {});
+});
+function initInstallUI() {
+  const b = document.getElementById("install-btn");
+  if (!b) return;
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (standalone) { b.style.display = "none"; return; }
+  if (isIOS) {
+    b.style.display = "";
+    b.textContent = "📲 Add to Home Screen";
+    b.onclick = () => alert("In Safari, tap the Share button at the bottom, then choose 'Add to Home Screen'.");
+    return;
+  }
+  b.style.display = deferredInstall ? "" : "none";
+  b.onclick = async () => {
+    if (!deferredInstall) return;
+    deferredInstall.prompt();
+    await deferredInstall.userChoice;
+    deferredInstall = null;
+    b.style.display = "none";
+  };
+}
+
+$("#login-btn").onclick = doLogin;
+$("#passcode").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+async function doLogin() {
+  const pc = $("#passcode").value.trim();
+  try {
+    const r = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ passcode: pc }) });
+    if (!r.ok) throw 0;
+    $("#login-err").style.display = "none";
+    showShell();
+    checkSync();
+  } catch { $("#login-err").style.display = "block"; }
+}
+$("#logout").onclick = async (e) => {
+  e.preventDefault();
+  await fetch("/api/admin/logout", { method: "POST" });
+  showLogin();
+};
+
+async function refreshBadge() {
+  try {
+    const o = await api("/overview");
+    const el = $("#new-orders-n");
+    el.textContent = o.ordersNew;
+    el.style.display = o.ordersNew ? "inline-flex" : "none";
+  } catch {}
+}
+
+/* ================= router ================= */
+const VIEWS = {};
+function route() {
+  const hash = location.hash || "#/dashboard";
+  const parts = hash.slice(2).split("/");
+  const name = parts[0] || "dashboard";
+  $$("#menu a").forEach((a) => a.classList.toggle("on", a.dataset.m === name));
+  const fn = VIEWS[name] || VIEWS.dashboard;
+  $("#view").innerHTML = `<div class="empty-note">Loading…</div>`;
+  fn(parts.slice(1)).catch((e) => { $("#view").innerHTML = `<div class="empty-note">⚠ ${esc(e.message)}</div>`; });
+}
+window.addEventListener("hashchange", route);
+
+/* ================= dashboard ================= */
+VIEWS.dashboard = async () => {
+  const o = await api("/overview");
+  $("#view").innerHTML = `
+    <div class="topbar"><h1>Dashboard</h1><a class="btn" href="#/products/new">+ Add product</a></div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Orders today</div><div class="v">${o.ordersToday}</div><div class="s">${o.ordersNew} waiting for action</div></div>
+      <div class="kpi"><div class="l">Revenue today</div><div class="v">${money(o.revenueToday)}</div><div class="s">all time: ${money(o.revenueAll)}</div></div>
+      <div class="kpi"><div class="l">Total orders</div><div class="v">${o.ordersAll}</div><div class="s">excluding cancelled</div></div>
+      <div class="kpi"><div class="l">Products</div><div class="v">${o.productsActive}</div><div class="s">of ${o.products} total, active</div></div>
+    </div>
+    <div class="grid2" style="align-items:start">
+      <div class="card">
+        <h3>Recent orders</h3>
+        ${o.recentOrders.length ? `<table>${o.recentOrders.map((r) => `
+          <tr class="row" onclick="location.hash='#/orders/${r.id}'">
+            <td style="font-weight:800">${esc(r.number)}</td>
+            <td>${esc(r.customer.name)}</td>
+            <td>${money(r.total)}</td>
+            <td>${statusTag(r.status)}</td>
+            <td style="color:var(--mut);font-size:12px">${fmtDate(r.createdAt)}</td>
+          </tr>`).join("")}</table>` : `<div class="empty-note">No orders yet — share the store link! 🐾</div>`}
+      </div>
+      <div class="card">
+        <h3>Low stock (≤ 5 left)</h3>
+        ${o.lowStock.length ? `<table>${o.lowStock.map((p) => `
+          <tr class="row" onclick="location.hash='#/products/${p.id}'">
+            <td>${esc(p.name)}</td>
+            <td style="text-align:end"><span class="tag ${p.stock === 0 ? "red" : "orange"}">${p.stock} left</span></td>
+          </tr>`).join("")}</table>` : `<div class="empty-note">All stocked up ✓</div>`}
+      </div>
+    </div>`;
+  refreshBadge();
+};
+
+/* ================= orders ================= */
+VIEWS.orders = async (rest) => {
+  if (rest[0]) return orderDetail(rest[0]);
+  const orders = await api("/orders");
+  const filter = sessionStorage.getItem("ae_ofilter") || "all";
+  const counts = { all: orders.length };
+  for (const st of Object.keys(STATUS_META)) counts[st] = orders.filter((o) => o.status === st).length;
+  const list = filter === "all" ? orders : orders.filter((o) => o.status === filter);
+  $("#view").innerHTML = `
+    <div class="topbar"><h1>Orders</h1></div>
+    <div class="tabs">${["all", "new", "preparing", "delivered", "cancelled"].map((f) =>
+      `<button class="tab ${filter === f ? "on" : ""}" data-f="${f}">${f === "all" ? "All" : STATUS_META[f][0]} (${counts[f] || 0})</button>`).join("")}</div>
+    <div class="card" style="padding:6px 12px">
+      ${list.length ? `<table>
+        <tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>When</th></tr>
+        ${list.map((o) => `
+        <tr class="row" onclick="location.hash='#/orders/${o.id}'">
+          <td style="font-weight:800">${esc(o.number)}</td>
+          <td>${esc(o.customer.name)}<div style="font-size:11.5px;color:var(--mut)">${esc(o.customer.phone)}</div></td>
+          <td>${o.items.reduce((s, i) => s + i.qty, 0)}</td>
+          <td style="font-weight:700">${money(o.total)}</td>
+          <td>${o.payment === "cod" ? "💵 COD" : "📲 CliQ"}</td>
+          <td>${statusTag(o.status)}</td>
+          <td style="color:var(--mut);font-size:12px">${fmtDate(o.createdAt)}</td>
+        </tr>`).join("")}</table>` : `<div class="empty-note">No ${filter === "all" ? "" : filter + " "}orders.</div>`}
+    </div>`;
+  $$(".tab").forEach((b) => b.onclick = () => { sessionStorage.setItem("ae_ofilter", b.dataset.f); route(); });
+};
+
+async function orderDetail(id) {
+  const o = await api("/orders/" + id);
+  const render = () => {
+    $("#view").innerHTML = `
+      <div class="topbar">
+        <div><div class="crumb"><a href="#/orders">← Orders</a></div><h1>${esc(o.number)} ${statusTag(o.status)}</h1></div>
+        <span style="color:var(--mut);font-size:13px;font-weight:600">${fmtDate(o.createdAt)}</span>
+      </div>
+      <div class="grid2" style="align-items:start">
+        <div>
+          <div class="card oitems">
+            <h3>Items</h3>
+            ${o.items.map((i) => `
+              <div class="it">
+                ${i.image ? `<img class="pimg" src="${esc(i.image)}">` : `<div class="pimg"></div>`}
+                <div><b>${esc(i.name)}</b>${i.variantLabel ? `<div style="font-size:12px;color:var(--mut)">${esc(i.variantLabel)}</div>` : ""}</div>
+                <div style="text-align:end;font-weight:700">×${i.qty}<div style="font-size:12px;color:var(--mut)">${money(i.price * i.qty)}</div></div>
+              </div>`).join("")}
+            <div style="display:flex;justify-content:space-between;padding-top:14px;font-weight:600;color:var(--mut)"><span>Subtotal</span><span>${money(o.subtotal)}</span></div>
+            <div style="display:flex;justify-content:space-between;padding-top:6px;font-weight:600;color:var(--mut)"><span>Delivery</span><span>${o.deliveryFee ? money(o.deliveryFee) : "Free"}</span></div>
+            <div style="display:flex;justify-content:space-between;padding-top:10px;font-weight:800;font-size:16px"><span>Total</span><span>${money(o.total)}</span></div>
+            <div style="margin-top:10px">${o.payment === "cod" ? `<span class="tag gray">💵 Cash on delivery</span>` : `<span class="tag yellow">📲 CliQ transfer</span>`}</div>
+          </div>
+          <div class="card" style="margin-top:14px">
+            <h3>History</h3>
+            ${(o.history || []).map((h) => `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:13px"><span>${statusTag(h.status)}</span><span style="color:var(--mut)">${fmtDate(h.at)}</span></div>`).join("")}
+          </div>
+        </div>
+        <div>
+          <div class="card">
+            <h3>Customer</h3>
+            <div style="line-height:2">
+              <b>${esc(o.customer.name)}</b><br>
+              📞 <a href="tel:${esc(o.customer.phone)}" style="color:var(--green-d);font-weight:700">${esc(o.customer.phone)}</a>
+              &nbsp; <a class="btn sm ghost" target="_blank" href="https://wa.me/${esc((o.customer.phone || "").replace(/\D/g, "").replace(/^0/, "962"))}">WhatsApp</a><br>
+              📍 ${esc(o.customer.city)}${o.customer.city ? " — " : ""}${esc(o.customer.address)}
+              ${o.customer.note ? `<br>📝 <i>${esc(o.customer.note)}</i>` : ""}
+            </div>
+          </div>
+          <div class="card" style="margin-top:14px">
+            <h3>Update status</h3>
+            <div class="ostatus">
+              ${["new", "preparing", "delivered"].map((st) => `<button data-st="${st}" class="${o.status === st ? "on" : ""}">${STATUS_META[st][0]}</button>`).join("")}
+              <button data-st="cancelled" class="cancel ${o.status === "cancelled" ? "on" : ""}">Cancel</button>
+            </div>
+            <div class="hint" style="font-size:12px;color:var(--mut);margin-top:12px">The customer sees this on the Track-order page instantly.</div>
+          </div>
+        </div>
+      </div>`;
+    $$(".ostatus button").forEach((b) => b.onclick = async () => {
+      try {
+        const upd = await api("/orders/" + id, { method: "PATCH", body: { status: b.dataset.st } });
+        Object.assign(o, upd);
+        toast("✓ Order " + o.number + " → " + STATUS_META[o.status][0]);
+        render(); refreshBadge();
+      } catch (e) { toast(e.message, true); }
+    });
+  };
+  render();
+}
+
+/* ================= products ================= */
+let CATS_CACHE = null;
+async function getCats() { CATS_CACHE = await api("/categories"); return CATS_CACHE; }
+
+VIEWS.products = async (rest) => {
+  if (rest[0] === "new") return productEditor(null);
+  if (rest[0]) return productEditor(rest[0]);
+  const [products, cats] = await Promise.all([api("/products"), getCats()]);
+  const catName = (id) => (cats.find((c) => c.id === id) || {}).name_en || "—";
+  const stockOf = (p) => p.type === "variable" ? (p.variants || []).reduce((s, v) => s + (v.stock || 0), 0) : (p.stock || 0);
+  const q = (sessionStorage.getItem("ae_pq") || "").toLowerCase();
+
+  const renderRows = (query) => {
+    const list = products.filter((p) => !query ||
+      (p.name_en + " " + (p.name_ar || "") + " " + (p.sku || "") + " " + (p.brand || "")).toLowerCase().includes(query));
+    return list.length ? `<table>
+      <tr><th></th><th>Product</th><th>SKU</th><th>Category</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr>
+      ${list.map((p) => {
+        const st = stockOf(p);
+        return `
+        <tr class="row" onclick="location.hash='#/products/${p.id}'">
+          <td>${(p.images || [])[0] ? `<img class="pimg" src="${esc(p.images[0])}">` : `<div class="pimg"></div>`}</td>
+          <td><b>${esc(p.name_en)}</b>${p.featured ? ` <span class="tag yellow">★ Featured</span>` : ""}
+            <div style="font-size:11.5px;color:var(--mut)">${esc(p.name_ar || "")}</div></td>
+          <td style="font-size:12px;color:var(--mut)">${esc(p.sku || "—")}</td>
+          <td style="font-size:12.5px">${esc(catName(p.categoryId))}</td>
+          <td style="font-weight:700">${p.salePrice ? `<s style="color:var(--mut);font-weight:500;font-size:12px">${money(p.price)}</s> ${money(p.salePrice)}` : money(p.price)}
+            ${p.type === "variable" ? `<div style="font-size:11px;color:var(--mut)">${(p.variants || []).length} variants</div>` : ""}</td>
+          <td>${st <= 0 ? `<span class="tag red">Out</span>` : st <= 5 ? `<span class="tag orange">${st}</span>` : st}</td>
+          <td>${p.status === "active" ? `<span class="tag green">Active</span>` : `<span class="tag gray">Hidden</span>`}</td>
+          <td style="text-align:end"><span style="color:var(--mut)">›</span></td>
+        </tr>`;
+      }).join("")}</table>` : `<div class="empty-note">No products found.</div>`;
+  };
+
+  $("#view").innerHTML = `
+    <div class="topbar"><h1>Products <span style="color:var(--mut);font-weight:600;font-size:14px">(${products.length})</span></h1>
+      <div class="searchbar"><input id="pq" placeholder="Search products…" value="${esc(q)}"><a class="btn" href="#/products/new">+ Add product</a></div>
+    </div>
+    <div class="card" style="padding:6px 12px" id="plist">${renderRows(q)}</div>`;
+  $("#pq").addEventListener("input", debounce(() => {
+    const v = $("#pq").value.toLowerCase();
+    sessionStorage.setItem("ae_pq", v);
+    $("#plist").innerHTML = renderRows(v);
+  }, 200));
+};
+
+async function productEditor(id) {
+  const cats = await getCats();
+  let p = { name_en: "", name_ar: "", sku: "", categoryId: cats[0] ? cats[0].id : "", brand: "",
+            desc_en: "", desc_ar: "", price: 0, salePrice: null, stock: 10, images: [],
+            status: "active", featured: false, badge: "", tags: [], attributes: [], variants: [] };
+  if (id) {
+    const all = await api("/products");
+    const hit = all.find((x) => x.id === id);
+    if (!hit) { $("#view").innerHTML = `<div class="empty-note">Product not found.</div>`; return; }
+    p = JSON.parse(JSON.stringify(hit));
+  }
+  const isNew = !id;
+
+  function variantSignature(v) { return (p.attributes || []).map((a) => (v.options || {})[a.name] || "").join("//"); }
+  function generateVariants() {
+    const attrs = p.attributes.filter((a) => a.name && a.values.length);
+    if (!attrs.length) { p.variants = []; return; }
+    let combos = [[]];
+    for (const a of attrs) combos = combos.flatMap((c) => a.values.map((v) => [...c, [a.name, v]]));
+    const old = {};
+    for (const v of p.variants || []) old[variantSignature(v)] = v;
+    p.variants = combos.map((combo) => {
+      const options = Object.fromEntries(combo);
+      const sig = attrs.map((a) => options[a.name]).join("//");
+      const prev = old[sig];
+      return prev ? { ...prev, options } : {
+        id: "v-" + Math.random().toString(36).slice(2, 12),
+        sku: (p.sku ? p.sku + "-" : "") + combo.map(([, v]) => v.toUpperCase().replace(/\s+/g, "")).join("-"),
+        options, price: p.price || 0, salePrice: null, stock: 10, image: "",
+      };
+    });
+  }
+
+  function render() {
+    const hasVars = p.attributes.length > 0;
+    $("#view").innerHTML = `
+      <div class="topbar">
+        <div><div class="crumb"><a href="#/products">← Products</a></div><h1>${isNew ? "Add product" : esc(p.name_en || "Edit product")}</h1></div>
+        ${!isNew ? `<button class="btn danger sm" id="del">Delete product</button>` : ""}
+      </div>
+      <div class="grid2" style="grid-template-columns:1.25fr .75fr;align-items:start">
+        <div>
+          <div class="card">
+            <h3>Basics</h3>
+            <div class="grid2">
+              <div class="field"><label>Name (English)</label><input id="f-name_en" value="${esc(p.name_en)}"></div>
+              <div class="field"><label>Name (Arabic)</label><input id="f-name_ar" dir="rtl" value="${esc(p.name_ar)}"></div>
+            </div>
+            <div class="grid3">
+              <div class="field"><label>SKU</label><input id="f-sku" value="${esc(p.sku)}"></div>
+              <div class="field"><label>Category</label><select id="f-cat">${cats.map((c) => `<option value="${c.id}" ${p.categoryId === c.id ? "selected" : ""}>${esc(c.emoji)} ${esc(c.name_en)}</option>`).join("")}</select></div>
+              <div class="field"><label>Brand</label><input id="f-brand" value="${esc(p.brand)}"></div>
+            </div>
+            <div class="field"><label>Description (English)</label><textarea id="f-desc_en" rows="3">${esc(p.desc_en)}</textarea></div>
+            <div class="field"><label>Description (Arabic)</label><textarea id="f-desc_ar" dir="rtl" rows="2">${esc(p.desc_ar)}</textarea></div>
+          </div>
+
+          <div class="card" style="margin-top:14px">
+            <h3>Images <span style="font-weight:600;color:var(--mut);font-size:12px">— first one is the cover</span></h3>
+            <div class="imgs" id="imgs">
+              ${p.images.map((u, i) => `
+                <div class="im"><img src="${esc(u)}">
+                  <button class="x" data-rmimg="${i}">✕</button>
+                  ${i === 0 ? `<div class="cover">Cover</div>` : ""}
+                </div>`).join("")}
+              <button class="addim" id="addimg">+</button>
+            </div>
+            <div class="hint" style="margin-top:8px;font-size:12px;color:var(--mut)">Click an image to make it the cover.</div>
+          </div>
+
+          <div class="card" style="margin-top:14px">
+            <h3>Options & swatches <span style="font-weight:600;color:var(--mut);font-size:12px">— e.g. Size, Color</span></h3>
+            <div id="attrs">
+              ${p.attributes.map((a, i) => `
+                <div class="attr-row">
+                  <input placeholder="Option name (e.g. Size)" value="${esc(a.name)}" data-an="${i}">
+                  <input placeholder="Values, comma-separated (e.g. S, M, L)" value="${esc(a.values.join(", "))}" data-av="${i}">
+                  <button class="del" data-adel="${i}">✕</button>
+                </div>`).join("")}
+            </div>
+            <div style="display:flex;gap:10px;margin-top:6px">
+              <button class="btn ghost sm" id="addattr">+ Add option</button>
+              ${hasVars ? `<button class="btn dark sm" id="genvars">⟳ Generate variants</button>` : ""}
+            </div>
+            ${hasVars && p.variants.length ? `
+              <div style="overflow-x:auto;margin-top:14px">
+              <table class="vartable">
+                <tr><th></th><th>Variant</th><th>SKU</th><th style="width:90px">Price</th><th style="width:90px">Sale</th><th style="width:80px">Stock</th></tr>
+                ${p.variants.map((v, i) => `
+                  <tr>
+                    <td><button class="vimg" data-vimg="${i}" title="Variant image">${v.image ? `<img src="${esc(v.image)}">` : "🖼"}</button></td>
+                    <td style="font-weight:700;font-size:12.5px;white-space:nowrap">${esc(Object.values(v.options || {}).join(" / "))}</td>
+                    <td><input value="${esc(v.sku)}" data-vf="sku" data-vi="${i}"></td>
+                    <td><input value="${v.price}" data-vf="price" data-vi="${i}" inputmode="decimal"></td>
+                    <td><input value="${v.salePrice ?? ""}" placeholder="—" data-vf="salePrice" data-vi="${i}" inputmode="decimal"></td>
+                    <td><input value="${v.stock}" data-vf="stock" data-vi="${i}" inputmode="numeric"></td>
+                  </tr>`).join("")}
+              </table></div>` : ""}
+          </div>
+        </div>
+
+        <div>
+          <div class="card">
+            <h3>Pricing ${hasVars ? `<span style="font-weight:600;color:var(--mut);font-size:12px">— base price (variants can override)</span>` : ""}</h3>
+            <div class="grid2">
+              <div class="field"><label>Price (JD)</label><input id="f-price" value="${p.price}" inputmode="decimal"></div>
+              <div class="field"><label>Sale price (JD)</label><input id="f-sale" value="${p.salePrice ?? ""}" placeholder="—" inputmode="decimal">
+                <div class="hint">Leave empty for no sale.</div></div>
+            </div>
+            ${!hasVars ? `<div class="field"><label>Stock</label><input id="f-stock" value="${p.stock}" inputmode="numeric"></div>` : ""}
+          </div>
+          <div class="card" style="margin-top:14px">
+            <h3>Visibility</h3>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <span class="switch ${p.status === "active" ? "on" : ""}" id="sw-status"><span class="tr"></span> Visible in store</span>
+              <span class="switch ${p.featured ? "on" : ""}" id="sw-feat"><span class="tr"></span> ★ Featured on homepage</span>
+            </div>
+            <div class="field" style="margin-top:16px"><label>Badge</label>
+              <select id="f-badge">
+                <option value="" ${!p.badge ? "selected" : ""}>None (automatic)</option>
+                <option ${p.badge === "Bestseller" ? "selected" : ""}>Bestseller</option>
+                <option ${p.badge === "New" ? "selected" : ""}>New</option>
+                <option ${p.badge === "For humans" ? "selected" : ""}>For humans</option>
+              </select>
+              <div class="hint">Sale % badge shows automatically when a sale price is set.</div>
+            </div>
+            <div class="field"><label>Tags (comma-separated)</label><input id="f-tags" value="${esc((p.tags || []).join(", "))}"></div>
+          </div>
+        </div>
+      </div>
+      <div class="save-bar">
+        <span class="msg">${isNew ? "New product — not saved yet." : "Editing " + esc(p.name_en)}</span>
+        <div style="display:flex;gap:10px">
+          <a class="btn ghost sm" href="#/products">Cancel</a>
+          <button class="btn" id="save">💾 Save product</button>
+        </div>
+      </div>`;
+
+    // --- bindings ---
+    const readForm = () => {
+      p.name_en = $("#f-name_en").value; p.name_ar = $("#f-name_ar").value;
+      p.sku = $("#f-sku").value; p.categoryId = $("#f-cat").value; p.brand = $("#f-brand").value;
+      p.desc_en = $("#f-desc_en").value; p.desc_ar = $("#f-desc_ar").value;
+      p.price = parseFloat($("#f-price").value) || 0;
+      p.salePrice = $("#f-sale").value.trim() === "" ? null : parseFloat($("#f-sale").value) || null;
+      if ($("#f-stock")) p.stock = parseInt($("#f-stock").value) || 0;
+      p.badge = $("#f-badge").value;
+      p.tags = $("#f-tags").value.split(",").map((s) => s.trim()).filter(Boolean);
+    };
+
+    $("#addimg").onclick = () => pickImages(true, (urls) => { p.images.push(...urls); readForm(); render(); });
+    $$("[data-rmimg]").forEach((b) => b.onclick = (e) => { e.stopPropagation(); p.images.splice(+b.dataset.rmimg, 1); readForm(); render(); });
+    $$("#imgs .im img").forEach((img, i) => img.onclick = () => { const [u] = p.images.splice(i, 1); p.images.unshift(u); readForm(); render(); });
+
+    $("#addattr").onclick = () => { readForm(); readAttrs(); p.attributes.push({ name: "", values: [] }); render(); };
+    const readAttrs = () => {
+      $$("[data-an]").forEach((inp) => p.attributes[+inp.dataset.an].name = inp.value.trim());
+      $$("[data-av]").forEach((inp) => p.attributes[+inp.dataset.av].values = inp.value.split(",").map((s) => s.trim()).filter(Boolean));
+    };
+    $$("[data-adel]").forEach((b) => b.onclick = () => { readForm(); readAttrs(); p.attributes.splice(+b.dataset.adel, 1); generateVariants(); render(); });
+    const gv = $("#genvars");
+    if (gv) gv.onclick = () => { readForm(); readAttrs(); generateVariants(); render(); toast("✓ Variants generated (" + p.variants.length + ")"); };
+
+    $$("[data-vf]").forEach((inp) => inp.onchange = () => {
+      const v = p.variants[+inp.dataset.vi];
+      const f = inp.dataset.vf;
+      if (f === "sku") v.sku = inp.value;
+      else if (f === "salePrice") v.salePrice = inp.value.trim() === "" ? null : parseFloat(inp.value) || null;
+      else if (f === "stock") v.stock = parseInt(inp.value) || 0;
+      else v[f] = parseFloat(inp.value) || 0;
+    });
+    $$("[data-vimg]").forEach((b) => b.onclick = () => pickImages(false, (urls) => { p.variants[+b.dataset.vimg].image = urls[0]; readForm(); readAttrs(); render(); }));
+
+    $("#sw-status").onclick = () => { p.status = p.status === "active" ? "inactive" : "active"; $("#sw-status").classList.toggle("on"); };
+    $("#sw-feat").onclick = () => { p.featured = !p.featured; $("#sw-feat").classList.toggle("on"); };
+
+    $("#save").onclick = async () => {
+      readForm(); readAttrs();
+      if (p.attributes.length && !p.variants.length) generateVariants();
+      if (!p.name_en.trim()) { toast("Give the product a name first.", true); return; }
+      try {
+        const saved = isNew
+          ? await api("/products", { method: "POST", body: p })
+          : await api("/products/" + id, { method: "PUT", body: p });
+        toast("✓ Saved — it's live in the store");
+        location.hash = "#/products";
+      } catch (e) { toast(e.message, true); }
+    };
+    const del = $("#del");
+    if (del) del.onclick = async () => {
+      if (!confirm(`Delete "${p.name_en}" permanently? This can't be undone.`)) return;
+      await api("/products/" + id, { method: "DELETE" });
+      toast("Product deleted");
+      location.hash = "#/products";
+    };
+  }
+  render();
+}
+
+/* ================= categories ================= */
+VIEWS.categories = async () => {
+  const cats = await api("/categories");
+  $("#view").innerHTML = `
+    <div class="topbar"><h1>Categories</h1></div>
+    <div class="grid2" style="grid-template-columns:1.2fr .8fr;align-items:start">
+      <div class="card" style="padding:6px 12px">
+        ${cats.length ? `<table>
+          <tr><th style="width:50px"></th><th style="width:86px">Photo</th><th>Name (EN)</th><th>Name (AR)</th><th style="width:70px">Order</th><th style="width:130px"></th></tr>
+          ${cats.map((c) => `
+          <tr>
+            <td><input value="${esc(c.emoji)}" data-cf="emoji" data-ci="${c.id}" style="width:44px;text-align:center;border:1.5px solid var(--line);border-radius:8px;padding:7px 4px"></td>
+            <td>
+              <div style="display:flex;gap:5px;align-items:center">
+                <img data-cimg-prev="${c.id}" src="${esc(c.image || "")}" style="width:34px;height:34px;object-fit:cover;border:1px solid var(--line);border-radius:8px;background:var(--bg);${c.image ? "" : "display:none"}">
+                <button class="btn ghost sm" data-cimg="${c.id}" style="padding:6px 8px">${c.image ? "↻" : "＋"}</button>
+                <button class="btn sm danger" data-cimg-rm="${c.id}" style="padding:6px 8px;${c.image ? "" : "display:none"}">✕</button>
+              </div>
+            </td>
+            <td><input value="${esc(c.name_en)}" data-cf="name_en" data-ci="${c.id}" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px"></td>
+            <td><input value="${esc(c.name_ar)}" dir="rtl" data-cf="name_ar" data-ci="${c.id}" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px"></td>
+            <td><input value="${c.order}" data-cf="order" data-ci="${c.id}" inputmode="numeric" style="width:52px;text-align:center;border:1.5px solid var(--line);border-radius:8px;padding:7px 4px"></td>
+            <td style="text-align:end">
+              <button class="btn sm" data-csave="${c.id}">Save</button>
+              <button class="btn sm danger" data-cdel="${c.id}">✕</button>
+            </td>
+          </tr>`).join("")}</table>` : `<div class="empty-note">No categories yet.</div>`}
+      </div>
+      <div class="card">
+        <h3>Add category</h3>
+        <div class="grid2">
+          <div class="field"><label>Emoji</label><input id="nc-emoji" placeholder="🐶" value="🐾"></div>
+          <div class="field"><label>Order</label><input id="nc-order" value="${cats.length + 1}" inputmode="numeric"></div>
+        </div>
+        <div class="field"><label>Name (English)</label><input id="nc-en" placeholder="Dogs"></div>
+        <div class="field"><label>Name (Arabic)</label><input id="nc-ar" dir="rtl" placeholder="كلاب"></div>
+        <button class="btn" id="nc-add" style="width:100%">+ Add category</button>
+      </div>
+    </div>`;
+
+  $("#nc-add").onclick = async () => {
+    const name_en = $("#nc-en").value.trim();
+    if (!name_en) { toast("Category needs an English name.", true); return; }
+    await api("/categories", { method: "POST", body: { name_en, name_ar: $("#nc-ar").value.trim(), emoji: $("#nc-emoji").value.trim(), order: parseInt($("#nc-order").value) || cats.length + 1 } });
+    CATS_CACHE = null; toast("✓ Category added"); route();
+  };
+  // Category photographs. These are what turn the "Shop by companion" row from six emoji into
+  // a shelf of pictures, so Maryam has to be able to set them herself. Held locally and written
+  // by that row's Save, matching how every other field in this table behaves.
+  const catImgs = {};
+  cats.forEach((c) => { catImgs[c.id] = c.image || ""; });
+  const paintCatImg = (id) => {
+    const prev = $(`[data-cimg-prev="${id}"]`), btn = $(`[data-cimg="${id}"]`), x = $(`[data-cimg-rm="${id}"]`);
+    if (catImgs[id]) { prev.src = catImgs[id]; prev.style.display = ""; btn.textContent = "↻"; x.style.display = ""; }
+    else { prev.style.display = "none"; btn.textContent = "＋"; x.style.display = "none"; }
+  };
+  $$("[data-cimg]").forEach((b) => b.onclick = () => {
+    const id = b.dataset.cimg;
+    pickImages(false, (urls) => { catImgs[id] = urls[0]; paintCatImg(id); toast("✓ Photo ready — hit Save on this row"); });
+  });
+  $$("[data-cimg-rm]").forEach((b) => b.onclick = () => {
+    const id = b.dataset.cimgRm; catImgs[id] = ""; paintCatImg(id); toast("Photo removed — hit Save on this row");
+  });
+
+  $$("[data-csave]").forEach((b) => b.onclick = async () => {
+    const id = b.dataset.csave;
+    const val = (f) => $(`[data-cf="${f}"][data-ci="${id}"]`).value;
+    await api("/categories/" + id, { method: "PUT", body: { emoji: val("emoji"), name_en: val("name_en"), name_ar: val("name_ar"), order: parseInt(val("order")) || 0, image: catImgs[id] || "" } });
+    CATS_CACHE = null; toast("✓ Saved"); route();
+  });
+  $$("[data-cdel]").forEach((b) => b.onclick = async () => {
+    if (!confirm("Delete this category? Products in it keep working but lose their category label.")) return;
+    await api("/categories/" + b.dataset.cdel, { method: "DELETE" });
+    CATS_CACHE = null; toast("Category deleted"); route();
+  });
+};
+
+/* ================= appearance ================= */
+VIEWS.appearance = async () => {
+  const [s, products] = await Promise.all([api("/settings"), api("/products")]);
+  const hero = s.hero || {};
+  const sc = (hero.sideCards && hero.sideCards.length === 2) ? hero.sideCards : [
+    { title: "", sub: "", emoji: "🐱", bg: "#FFF3E3", color: "#6d6154", link: "/shop.html" },
+    { title: "", sub: "", emoji: "🧍", bg: "#EEF0FA", color: "#5a6382", link: "/shop.html" }];
+  const strip = s.saleStrip || {};
+
+  // The editors below prefill from settings, and from the shipped defaults when settings carry
+  // nothing yet, so Maryam edits the words she can see on the homepage instead of guessing at
+  // empty boxes. FAQ always shows one spare blank row so adding a sixth question needs no
+  // "add row" button; blank rows are dropped on save.
+  const HD = window.ELLIE_HOME_DEFAULTS || { bundles: [], reviews: [], faq: [] };
+  const nonEmpty = (a) => Array.isArray(a) && a.length > 0;
+  const BUNDLES = (nonEmpty(s.bundles) ? s.bundles : HD.bundles).slice(0, 3);
+  while (BUNDLES.length < 3) BUNDLES.push({});
+  const REVIEWS = (nonEmpty(s.reviews) ? s.reviews : HD.reviews).slice(0, 3);
+  while (REVIEWS.length < 3) REVIEWS.push({});
+  const FAQS = (nonEmpty(s.faq) ? s.faq : HD.faq).slice(0, 11).concat([{}]);
+
+  // Every non-product photograph on the shop, with the shipped file as the preview when the
+  // owner has not replaced it. `media` overrides are sparse: an empty slot means "use the one
+  // that shipped", which is why removing a picture restores the original rather than blanking.
+  const MEDIA_SLOTS = [
+    ["footerWide",  "Footer picture — computer", "wide, 21:9"],
+    ["footerTall",  "Footer picture — phone", "tall, 9:16"],
+    ["strip",       "WhatsApp strip picture", "wide"],
+    ["step1",       "Step 1 picture", "pick your things"],
+    ["step2",       "Step 2 picture", "we call to confirm"],
+    ["step3",       "Step 3 picture", "it arrives"],
+    ["trustDel",    "Trust icon — delivery", "square"],
+    ["trustCod",    "Trust icon — cash", "square"],
+    ["trustGen",    "Trust icon — genuine", "square"],
+    ["trustHelp",   "Trust icon — a real person", "square"],
+    ["emptyCart",   "Empty cart picture", ""],
+    ["noResults",   "Nothing found picture", ""],
+    ["ordered",     "Order placed picture", ""],
+    ["track",       "Track order picture", ""],
+  ];
+  const MEDIA_SHIPPED = {
+    footerWide: "/assets/brand/wool/footer-wide-v2.avif",
+    footerTall: "/assets/brand/wool/footer-tall-v2.avif",
+    strip:      "/assets/brand/wool/strip-wide-v2.avif",
+    step1: (HD.steps || [])[0] || "", step2: (HD.steps || [])[1] || "", step3: (HD.steps || [])[2] || "",
+    trustDel: (HD.trustIcons || {}).del || "", trustCod: (HD.trustIcons || {}).cod || "",
+    trustGen: (HD.trustIcons || {}).gen || "", trustHelp: (HD.trustIcons || {}).help || "",
+    emptyCart: "/assets/brand/wool/empty-cart-v2.avif",
+    noResults: "/assets/brand/wool/no-results-v2.avif",
+    ordered:   "/assets/brand/wool/ordered-v2.avif",
+    track:     "/assets/brand/wool/step-3-v2.avif",
+  };
+  const mediaVal = (k) => ((s.media || {})[k] || MEDIA_SHIPPED[k] || "");
+
+
+  $("#view").innerHTML = `
+    <div class="topbar"><h1>Appearance</h1><a class="btn ghost sm" href="/" target="_blank">↗ Preview store</a></div>
+
+    <div class="card">
+      <h3>Announcement bar <span style="font-weight:600;color:var(--mut);font-size:12px">— the strip at the very top</span></h3>
+      <div class="grid2">
+        <div class="field"><label>Text (English)</label><input id="a-ann" value="${esc(s.announcement || "")}"></div>
+        <div class="field"><label>Text (Arabic)</label><input id="a-ann_ar" dir="rtl" value="${esc(s.announcement_ar || "")}"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Homepage hero</h3>
+      <div class="grid3">
+        <div class="field"><label>Kicker (small orange label)</label><input id="h-kicker" value="${esc(hero.kicker || "")}"></div>
+        <div class="field"><label>Kicker (Arabic)</label><input id="h-kicker_ar" dir="rtl" value="${esc(hero.kicker_ar || "")}"></div>
+        <div class="field"><label>Button link</label><input id="h-ctaLink" value="${esc(hero.ctaLink || "/shop.html?sale=1")}"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Headline (English) — line breaks are kept</label><textarea id="h-title" rows="2">${esc(hero.title || "")}</textarea></div>
+        <div class="field"><label>Headline (Arabic)</label><textarea id="h-title_ar" dir="rtl" rows="2">${esc(hero.title_ar || "")}</textarea></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Subtitle (English)</label><input id="h-sub" value="${esc(hero.sub || "")}"></div>
+        <div class="field"><label>Subtitle (Arabic)</label><input id="h-sub_ar" dir="rtl" value="${esc(hero.sub_ar || "")}"></div>
+      </div>
+      <div class="grid3">
+        <div class="field"><label>Button text (English)</label><input id="h-cta" value="${esc(hero.ctaText || "")}"></div>
+        <div class="field"><label>Button text (Arabic)</label><input id="h-cta_ar" dir="rtl" value="${esc(hero.ctaText_ar || "")}"></div>
+        <div class="field"><label>Hero image — computer (wide)</label>
+          <div style="display:flex;gap:10px;align-items:center">
+            ${hero.image ? `<img src="${esc(hero.image)}" style="width:54px;height:54px;object-fit:cover;border:1px solid var(--line);border-radius:10px;background:var(--bg)">` : ""}
+            <button class="btn ghost sm" id="h-img">${hero.image ? "Change" : "Upload"}</button>
+            ${hero.image ? `<button class="btn sm danger" id="h-img-rm">✕</button>` : ""}
+          </div>
+        </div>
+      </div>
+      <!-- The phone crop is a separate picture, not the wide one squashed. Without it the wide
+           image still works, it just falls back to the small-art treatment on a phone. -->
+      <div class="grid2">
+        <div class="field"><label>Hero image — phone (tall)
+          <span style="font-weight:600;color:var(--mut);font-size:11.5px">— optional. A tall crop of the same scene, roughly 4 wide by 5 tall. Leave empty to use the wide one.</span></label>
+          <div style="display:flex;gap:10px;align-items:center">
+            ${hero.imageMobile ? `<img src="${esc(hero.imageMobile)}" style="width:44px;height:54px;object-fit:cover;border:1px solid var(--line);border-radius:10px;background:var(--bg)">` : ""}
+            <button class="btn ghost sm" id="h-imgm">${hero.imageMobile ? "Change" : "Upload"}</button>
+            ${hero.imageMobile ? `<button class="btn sm danger" id="h-imgm-rm">✕</button>` : ""}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Hero side cards <span style="font-weight:600;color:var(--mut);font-size:12px">— the two small promos beside the hero</span></h3>
+      <div class="grid2">
+        ${sc.map((c, i) => `
+        <div style="border:1.5px dashed var(--line);border-radius:12px;padding:14px">
+          <div class="grid2">
+            <div class="field"><label>Title (EN)</label><input data-sc="${i}" data-f="title" value="${esc(c.title || "")}"></div>
+            <div class="field"><label>Title (AR)</label><input dir="rtl" data-sc="${i}" data-f="title_ar" value="${esc(c.title_ar || "")}"></div>
+            <div class="field"><label>Line 2 (EN)</label><input data-sc="${i}" data-f="sub" value="${esc(c.sub || "")}"></div>
+            <div class="field"><label>Line 2 (AR)</label><input dir="rtl" data-sc="${i}" data-f="sub_ar" value="${esc(c.sub_ar || "")}"></div>
+            <div class="field"><label>Emoji</label><input data-sc="${i}" data-f="emoji" value="${esc(c.emoji || "")}"></div>
+            <div class="field"><label>Background color</label><input type="color" data-sc="${i}" data-f="bg" value="${esc(c.bg || "#FFF3E3")}" style="height:40px;padding:3px"></div>
+            <div class="field" style="grid-column:1/-1"><label>Link</label><input data-sc="${i}" data-f="link" value="${esc(c.link || "/shop.html")}"></div>
+            <div class="field" style="grid-column:1/-1"><label>Photo (optional, replaces the emoji)</label>
+              <div style="display:flex;gap:8px;align-items:center">
+                <img data-scimg-prev="${i}" src="${esc(c.image || "")}" style="width:56px;height:38px;object-fit:cover;border:1px solid var(--line);border-radius:9px;background:var(--bg);${c.image ? "" : "display:none"}">
+                <button class="btn ghost sm" data-scimg="${i}">${c.image ? "Change" : "Upload"}</button>
+                <button class="btn sm danger" data-scimg-rm="${i}" style="${c.image ? "" : "display:none"}">✕</button>
+              </div>
+            </div>
+          </div>
+        </div>`).join("")}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Starter kits <span style="font-weight:600;color:var(--mut);font-size:12px">— the three wide cards under the categories. Clear the English title to hide one.</span></h3>
+      <div class="grid3">
+        ${BUNDLES.map((b, i) => `
+        <div style="border:1.5px dashed var(--line);border-radius:12px;padding:14px">
+          <div class="field"><label>Title (EN)</label><input data-bn="${i}" data-f="title" value="${esc(b.title || "")}"></div>
+          <div class="field"><label>Title (AR)</label><input dir="rtl" data-bn="${i}" data-f="title_ar" value="${esc(b.title_ar || "")}"></div>
+          <div class="field"><label>Text (EN)</label><textarea rows="2" data-bn="${i}" data-f="desc">${esc(b.desc || "")}</textarea></div>
+          <div class="field"><label>Text (AR)</label><textarea rows="2" dir="rtl" data-bn="${i}" data-f="desc_ar">${esc(b.desc_ar || "")}</textarea></div>
+          <div class="grid2">
+            <div class="field"><label>Emoji</label><input data-bn="${i}" data-f="emoji" value="${esc(b.emoji || "")}"></div>
+            <div class="field"><label>Background</label><input type="color" data-bn="${i}" data-f="bg" value="${esc(b.bg || "#EFEBF7")}" style="height:40px;padding:3px"></div>
+          </div>
+          <div class="field"><label>Link</label><input data-bn="${i}" data-f="link" value="${esc(b.link || "/shop.html")}"></div>
+          <div class="field"><label>Photo (optional, replaces the emoji)</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <img data-bimg-prev="${i}" src="${esc(b.image || "")}" style="width:44px;height:44px;object-fit:cover;border:1px solid var(--line);border-radius:9px;background:var(--bg);${b.image ? "" : "display:none"}">
+              <button class="btn ghost sm" data-bimg="${i}">${b.image ? "Change" : "Upload"}</button>
+              <button class="btn sm danger" data-bimg-rm="${i}" style="${b.image ? "" : "display:none"}">✕</button>
+            </div>
+          </div>
+        </div>`).join("")}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>What customers say
+        <span style="font-weight:600;color:var(--mut);font-size:12px">— clear the quote to remove one. Empty them all and the whole section disappears from the homepage.</span></h3>
+      <p style="color:var(--tang);font-size:12.5px;font-weight:700;margin:-4px 0 12px">
+        These three are sample reviews with invented names. Replace them with real customers, or clear them, before you go live.</p>
+      <div class="grid3">
+        ${REVIEWS.map((r, i) => `
+        <div style="border:1.5px dashed var(--line);border-radius:12px;padding:14px">
+          <div class="field"><label>Quote (EN)</label><textarea rows="3" data-rv="${i}" data-f="text">${esc(r.text || "")}</textarea></div>
+          <div class="field"><label>Quote (AR)</label><textarea rows="3" dir="rtl" data-rv="${i}" data-f="text_ar">${esc(r.text_ar || "")}</textarea></div>
+          <div class="grid2">
+            <div class="field"><label>Name (EN)</label><input data-rv="${i}" data-f="name" value="${esc(r.name || "")}"></div>
+            <div class="field"><label>Name (AR)</label><input dir="rtl" data-rv="${i}" data-f="name_ar" value="${esc(r.name_ar || "")}"></div>
+            <div class="field"><label>Area (EN)</label><input data-rv="${i}" data-f="where" value="${esc(r.where || "")}"></div>
+            <div class="field"><label>Area (AR)</label><input dir="rtl" data-rv="${i}" data-f="where_ar" value="${esc(r.where_ar || "")}"></div>
+          </div>
+        </div>`).join("")}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Delivery band <span style="font-weight:600;color:var(--mut);font-size:12px">— the fee, the threshold and the hours come from Settings, so they can never go stale here</span></h3>
+      <div class="grid2">
+        <div class="field"><label>Sentence (EN)</label><textarea rows="2" id="d-note">${esc(s.deliveryNote || HD.deliveryNote || "")}</textarea></div>
+        <div class="field"><label>Sentence (AR)</label><textarea rows="2" dir="rtl" id="d-note_ar">${esc(s.deliveryNote_ar || HD.deliveryNote_ar || "")}</textarea></div>
+        <div class="field"><label>Areas (EN) — separated by commas</label><textarea rows="3" id="d-areas">${esc(s.deliveryAreas || HD.deliveryAreas || "")}</textarea></div>
+        <div class="field"><label>Areas (AR) — separated by commas</label><textarea rows="3" dir="rtl" id="d-areas_ar">${esc(s.deliveryAreas_ar || HD.deliveryAreas_ar || "")}</textarea></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Questions people ask <span style="font-weight:600;color:var(--mut);font-size:12px">— clear a question to remove it. Empty rows are ignored.</span></h3>
+      ${FAQS.map((f, i) => `
+        <div style="border:1.5px dashed var(--line);border-radius:12px;padding:14px;margin-bottom:10px">
+          <div class="grid2">
+            <div class="field"><label>Question ${i + 1} (EN)</label><input data-fq="${i}" data-f="q" value="${esc(f.q || "")}"></div>
+            <div class="field"><label>Question ${i + 1} (AR)</label><input dir="rtl" data-fq="${i}" data-f="q_ar" value="${esc(f.q_ar || "")}"></div>
+            <div class="field"><label>Answer (EN)</label><textarea rows="2" data-fq="${i}" data-f="a">${esc(f.a || "")}</textarea></div>
+            <div class="field"><label>Answer (AR)</label><textarea rows="2" dir="rtl" data-fq="${i}" data-f="a_ar">${esc(f.a_ar || "")}</textarea></div>
+          </div>
+        </div>`).join("")}
+    </div>
+
+<div class="card" style="margin-top:14px">
+      <h3>Site pictures <span style="font-weight:600;color:var(--mut);font-size:12px">— the photographs that are not products</span></h3>
+      <p style="color:var(--mut);font-size:13px;margin-top:-4px;margin-bottom:12px">
+        Leave one empty to use the picture the shop shipped with. The footer uses a wide picture on a
+        computer and a tall one on a phone, so both are here.
+      </p>
+      <div class="grid3">
+        ${MEDIA_SLOTS.map(([key, label, hint]) => `
+          <div class="field">
+            <label>${esc(label)}
+              ${hint ? `<span style="font-weight:600;color:var(--mut);font-size:11.5px">— ${esc(hint)}</span>` : ""}</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <img data-mimg-prev="${esc(key)}" src="${esc(mediaVal(key))}"
+                   style="width:62px;height:44px;object-fit:cover;border:1px solid var(--line);border-radius:9px;background:var(--bg)">
+              <button class="btn ghost sm" data-mimg="${esc(key)}">Change</button>
+              <button class="btn sm danger" data-mimg-rm="${esc(key)}" style="${(s.media||{})[key] ? "" : "display:none"}">✕</button>
+            </div>
+          </div>`).join("")}
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>Bottom strip <span style="font-weight:600;color:var(--mut);font-size:12px">— the dark bar above the footer</span></h3>
+      <div class="grid2">
+        <div class="field"><label>Title (EN)</label><input id="st-title" value="${esc(strip.title || "")}"></div>
+        <div class="field"><label>Title (AR)</label><input id="st-title_ar" dir="rtl" value="${esc(strip.title_ar || "")}"></div>
+        <div class="field"><label>Text (EN)</label><input id="st-desc" value="${esc(strip.desc || "")}"></div>
+        <div class="field"><label>Text (AR)</label><input id="st-desc_ar" dir="rtl" value="${esc(strip.desc_ar || "")}"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>★ Featured products <span style="font-weight:600;color:var(--mut);font-size:12px">— shown first on the homepage</span></h3>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        ${products.map((p) => `
+          <button class="tab ${p.featured ? "on" : ""}" data-feat="${p.id}">${p.featured ? "★ " : ""}${esc(p.name_en)}</button>`).join("")}
+      </div>
+    </div>
+
+    <div class="save-bar"><span class="msg">Changes apply to the live store the moment you save.</span>
+      <button class="btn" id="save">💾 Save appearance</button></div>`;
+
+  let heroImage = hero.image || "";
+  $("#h-img").onclick = () => pickImages(false, (urls) => { heroImage = urls[0]; toast("✓ Hero image ready — hit Save"); });
+  const rm = $("#h-img-rm");
+  if (rm) rm.onclick = () => { heroImage = ""; toast("Hero image removed — hit Save"); };
+
+  let heroImageMobile = hero.imageMobile || "";
+  $("#h-imgm").onclick = () => pickImages(false, (urls) => { heroImageMobile = urls[0]; toast("✓ Phone hero ready — hit Save"); });
+  const rmm = $("#h-imgm-rm");
+  if (rmm) rmm.onclick = () => { heroImageMobile = ""; toast("Phone hero removed — hit Save"); };
+
+  // Starter kit photos. Held in a local array and written on Save like the hero image, so
+  // uploading a picture and then leaving the page without saving changes nothing.
+  const bundleImgs = BUNDLES.map((b) => b.image || "");
+  const paintBundleImg = (i) => {
+    const prev = $(`[data-bimg-prev="${i}"]`), btn = $(`[data-bimg="${i}"]`), x = $(`[data-bimg-rm="${i}"]`);
+    if (bundleImgs[i]) { prev.src = bundleImgs[i]; prev.style.display = ""; btn.textContent = "Change"; x.style.display = ""; }
+    else { prev.style.display = "none"; btn.textContent = "Upload"; x.style.display = "none"; }
+  };
+  // Side-card photos. Same local-then-save pattern as the hero and the starter kits. These
+  // were previously not editable at all AND were silently dropped by Save, which quietly wiped
+  // both hero banners the first time anyone touched the Appearance page.
+  const scImgs = sc.map((c) => c.image || "");
+  const paintScImg = (i) => {
+    const prev = $(`[data-scimg-prev="${i}"]`), btn = $(`[data-scimg="${i}"]`), x = $(`[data-scimg-rm="${i}"]`);
+    if (scImgs[i]) { prev.src = scImgs[i]; prev.style.display = ""; btn.textContent = "Change"; x.style.display = ""; }
+    else { prev.style.display = "none"; btn.textContent = "Upload"; x.style.display = "none"; }
+  };
+  $$("[data-scimg]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.scimg;
+    pickImages(false, (urls) => { scImgs[i] = urls[0]; paintScImg(i); toast("✓ Photo ready — hit Save"); });
+  });
+  $$("[data-scimg-rm]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.scimgRm; scImgs[i] = ""; paintScImg(i); toast("Photo removed — hit Save");
+  });
+
+  $$("[data-bimg]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.bimg;
+    pickImages(false, (urls) => { bundleImgs[i] = urls[0]; paintBundleImg(i); toast("✓ Photo ready — hit Save"); });
+  });
+  $$("[data-bimg-rm]").forEach((b) => b.onclick = () => {
+    const i = +b.dataset.bimgRm; bundleImgs[i] = ""; paintBundleImg(i); toast("Photo removed — hit Save");
+  });
+
+// Site pictures. Same local-then-Save pattern as every other image control here.
+  const mediaImgs = {};
+  MEDIA_SLOTS.forEach(([k]) => { mediaImgs[k] = (s.media || {})[k] || ""; });
+  const paintMedia = (k) => {
+    const prev = $(`[data-mimg-prev="${k}"]`), x = $(`[data-mimg-rm="${k}"]`);
+    prev.src = mediaImgs[k] || MEDIA_SHIPPED[k] || "";
+    x.style.display = mediaImgs[k] ? "" : "none";
+  };
+  $$("[data-mimg]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.mimg;
+    pickImages(false, (urls) => { mediaImgs[k] = urls[0]; paintMedia(k); toast("✓ Picture ready — hit Save"); });
+  });
+  $$("[data-mimg-rm]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.mimgRm; mediaImgs[k] = ""; paintMedia(k); toast("Back to the original picture — hit Save");
+  });
+
+  $$("[data-feat]").forEach((b) => b.onclick = async () => {
+    const prod = products.find((x) => x.id === b.dataset.feat);
+    prod.featured = !prod.featured;
+    try {
+      await api("/products/" + prod.id, { method: "PUT", body: prod });
+      b.classList.toggle("on", prod.featured);
+      b.innerHTML = (prod.featured ? "★ " : "") + esc(prod.name_en);
+      toast(prod.featured ? "★ Featured" : "Removed from featured");
+    } catch (e) { toast(e.message, true); }
+  });
+
+  $("#save").onclick = async () => {
+    const sideCards = [0, 1].map((i) => {
+      const get = (f) => { const el = $(`[data-sc="${i}"][data-f="${f}"]`); return el ? el.value : ""; };
+      return { title: get("title"), title_ar: get("title_ar"), sub: get("sub"), sub_ar: get("sub_ar"),
+               emoji: get("emoji"), bg: get("bg"), color: sc[i].color || "#3a3126", link: get("link"),
+               image: scImgs[i] || "" };
+    });
+    // Rows are dropped when their headline field is blank, which is how a kit, a review or a
+    // question gets removed: clear it and save. An entirely empty list is saved as an empty
+    // array rather than omitted, so the homepage hides that section instead of falling back to
+    // the shipped defaults and resurrecting copy Maryam deliberately deleted.
+    const bundles = BUNDLES.map((_, i) => {
+      const get = (f) => { const el = $(`[data-bn="${i}"][data-f="${f}"]`); return el ? el.value.trim() : ""; };
+      return { title: get("title"), title_ar: get("title_ar"), desc: get("desc"), desc_ar: get("desc_ar"),
+               emoji: get("emoji"), bg: get("bg"), color: BUNDLES[i].color || "#4A3F5C",
+               link: get("link") || "/shop.html", image: bundleImgs[i] || "" };
+    }).filter((b) => b.title);
+
+    const reviews = REVIEWS.map((_, i) => {
+      const get = (f) => { const el = $(`[data-rv="${i}"][data-f="${f}"]`); return el ? el.value.trim() : ""; };
+      // `pet` is carried through from the row it was loaded with. It has no editor yet, and a
+      // field with no editor is exactly the kind that gets silently dropped on save — which is
+      // how the hero's phone image and both side-card photos were lost earlier today.
+      return { text: get("text"), text_ar: get("text_ar"), name: get("name"), name_ar: get("name_ar"),
+               where: get("where"), where_ar: get("where_ar"), pet: REVIEWS[i].pet || "" };
+    }).filter((r) => r.text);
+
+    const faq = FAQS.map((_, i) => {
+      const get = (f) => { const el = $(`[data-fq="${i}"][data-f="${f}"]`); return el ? el.value.trim() : ""; };
+      return { q: get("q"), q_ar: get("q_ar"), a: get("a"), a_ar: get("a_ar") };
+    }).filter((f) => f.q);
+
+    try {
+      await api("/settings", { method: "PUT", body: {
+        announcement: $("#a-ann").value, announcement_ar: $("#a-ann_ar").value,
+        hero: {
+          kicker: $("#h-kicker").value, kicker_ar: $("#h-kicker_ar").value,
+          title: $("#h-title").value, title_ar: $("#h-title_ar").value,
+          sub: $("#h-sub").value, sub_ar: $("#h-sub_ar").value,
+          ctaText: $("#h-cta").value, ctaText_ar: $("#h-cta_ar").value,
+          ctaLink: $("#h-ctaLink").value, image: heroImage, imageMobile: heroImageMobile, sideCards,
+        },
+        bundles, reviews, faq,
+        // Stored flat for the editor, then mapped onto the shapes the storefront already reads:
+        // `steps` is an array, `trustIcons` is a keyed object, and the rest are looked up by name.
+        media: Object.fromEntries(Object.entries(mediaImgs).filter(([, v]) => v)),
+        steps: [mediaImgs.step1 || (HD.steps || [])[0] || "",
+                mediaImgs.step2 || (HD.steps || [])[1] || "",
+                mediaImgs.step3 || (HD.steps || [])[2] || ""],
+        trustIcons: {
+          del:  mediaImgs.trustDel  || (HD.trustIcons || {}).del  || "",
+          cod:  mediaImgs.trustCod  || (HD.trustIcons || {}).cod  || "",
+          gen:  mediaImgs.trustGen  || (HD.trustIcons || {}).gen  || "",
+          help: mediaImgs.trustHelp || (HD.trustIcons || {}).help || "",
+        },
+        deliveryNote: $("#d-note").value.trim(), deliveryNote_ar: $("#d-note_ar").value.trim(),
+        deliveryAreas: $("#d-areas").value.trim(), deliveryAreas_ar: $("#d-areas_ar").value.trim(),
+        saleStrip: { title: $("#st-title").value, title_ar: $("#st-title_ar").value,
+                     desc: $("#st-desc").value, desc_ar: $("#st-desc_ar").value },
+      }});
+      toast("✓ Appearance saved — refresh the store to see it");
+    } catch (e) { toast(e.message, true); }
+  };
+};
+
+/* ================= content (every word on the site) ================= */
+// The storefront reads 133 strings from copy.js, in two languages. Rather than 266 hand-written
+// fields, this screen renders them from one manifest: the groups below are the section names a
+// shop owner recognises, and any key not listed still shows up under "Everything else", so a
+// string added to copy.js later can never become quietly uneditable.
+const COPY_GROUPS = [
+  ["Header and search", ["search_ph","search","cart","deals","all","shop","track","lang","saved","new_in"]],
+  ["Homepage sections", ["hero_cta","shop_by","bundles_h","bundles_d","bundle_go","deals_h","deals_all",
+                         "featured","see_all","shelves_h","best","says_h","says_d","results"]],
+  ["Trust strip", ["trust_del_t","trust_del_d","trust_cod_t","trust_cod_d",
+                   "trust_gen_t","trust_gen_d","trust_help_t","trust_help_d"]],
+  ["How ordering works", ["how_h","how1_t","how1_d","how2_t","how2_d","how3_t","how3_d"]],
+  ["Delivery band", ["deliv_h","deliv_all","areas_h","fact_fee","fact_free","fact_when","fact_when_v","fact_pay","fact_pay_v"]],
+  ["Questions (FAQ)", ["faq_h","faq_more"]],
+  ["WhatsApp strip and button", ["subscribe_t","subscribe_d","subscribe_cta","wa_float","wa_bubble"]],
+  ["Footer", ["f_tagline","f_shop_h","f_help_h","f_reach_h","f_cart","f_faq","f_hours","f_hours_l",
+              "f_phone_l","f_wa_l","f_cod","f_amman","f_rights","f_made",
+              "footer_delivery","footer_returns","footer_wa","footer_ig"]],
+  ["Product page", ["choose","qty","add_to_cart","in_stock","low_stock","out_stock","sku","related",
+                    "back_shop","add","added","out","sale","bestseller","new_b","for_humans"]],
+  ["Shop and sorting", ["sort_new","sort_price_a","sort_price_d","sort_name","no_results","go_shop"]],
+  ["Cart and checkout", ["cart_title","cart_empty","cart_empty_d","summary","subtotal","delivery","free",
+                         "total","free_note","checkout","your_details","name","phone","city","address",
+                         "note","payment","cod","cliq","place","placing","order"]],
+  ["Order confirmation", ["confirm_t","confirm_d","confirm_keep","cliq_pay","continue"]],
+  ["Order tracking", ["track_t","track_d","order_no","track_btn","not_found",
+                      "st_new","st_new_d","st_preparing","st_preparing_d","st_delivered","st_delivered_d","st_cancelled"]],
+];
+
+// A string like "Free delivery over {n} JD" carries a live value. If an edit drops the
+// placeholder the number silently disappears from the shop, so saving is blocked on it.
+function placeholdersIn(str) { return (String(str).match(/\{\w+\}/g) || []).sort().join(","); }
+
+VIEWS.content = async () => {
+  const s = await api("/settings");
+  const DEF = window.ELLIE_COPY || { en: {}, ar: {} };
+  const over = s.copy && typeof s.copy === "object" ? s.copy : {};
+
+  const listed = new Set(COPY_GROUPS.flatMap(([, keys]) => keys));
+  const rest = Object.keys(DEF.en).filter((k) => !listed.has(k)).sort();
+  const groups = rest.length ? COPY_GROUPS.concat([["Everything else", rest]]) : COPY_GROUPS;
+
+  const val = (k, l) => {
+    const o = over[k];
+    return (o && typeof o[l] === "string" && o[l]) || (DEF[l] && DEF[l][k]) || "";
+  };
+  const changed = (k) => {
+    const o = over[k]; if (!o) return false;
+    return ["en", "ar"].some((l) => typeof o[l] === "string" && o[l] && o[l] !== (DEF[l] || {})[k]);
+  };
+
+  $("#view").innerHTML = `
+    <div class="topbar"><h1>Content</h1><a class="btn ghost sm" href="/" target="_blank">↗ Preview store</a></div>
+    <div class="card">
+      <h3>Every word on the shop</h3>
+      <p style="color:var(--mut);font-size:13px;margin-top:-4px">
+        Each box shows what the shop says right now. Change it and it changes on the site.
+        Clear a box to go back to the original wording. Rows you have edited are marked
+        <b style="color:var(--tang)">edited</b>.
+        Text in curly brackets like <code>{n}</code> is a live number, keep it in the sentence.
+      </p>
+    </div>
+    ${groups.map(([title, keys], gi) => `
+      <div class="card" style="margin-top:14px">
+        <h3>${esc(title)} <span style="font-weight:600;color:var(--mut);font-size:12px">— ${keys.length} items</span></h3>
+        <table style="width:100%">
+          <tr><th style="width:22%">Where it appears</th><th>English</th><th>عربي</th><th style="width:70px"></th></tr>
+          ${keys.filter((k) => DEF.en[k] !== undefined).map((k) => `
+            <tr data-row="${esc(k)}">
+              <td style="vertical-align:top;padding-top:12px">
+                <div style="font-size:12.5px;font-weight:700">${esc(k)}</div>
+                ${changed(k) ? `<div style="font-size:11px;font-weight:800;color:var(--tang)">edited</div>` : ""}
+              </td>
+              <td><textarea rows="2" data-ck="${esc(k)}" data-cl="en"
+                    style="width:100%;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">${esc(val(k, "en"))}</textarea></td>
+              <td><textarea rows="2" dir="rtl" data-ck="${esc(k)}" data-cl="ar"
+                    style="width:100%;border:1.5px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px">${esc(val(k, "ar"))}</textarea></td>
+              <td style="vertical-align:top;padding-top:10px">
+                <button class="btn ghost sm" data-reset="${esc(k)}" title="Back to the original wording">↺</button>
+              </td>
+            </tr>`).join("")}
+        </table>
+      </div>`).join("")}
+
+    <div class="save-bar"><span class="msg">Changes apply to the live store the moment you save.</span>
+      <button class="btn" id="save-copy">💾 Save content</button></div>`;
+
+  $$("[data-reset]").forEach((b) => b.onclick = () => {
+    const k = b.dataset.reset;
+    $$(`[data-ck="${CSS.escape(k)}"]`).forEach((el) => { el.value = (DEF[el.dataset.cl] || {})[k] || ""; });
+    toast("Back to the original wording — hit Save");
+  });
+
+  $("#save-copy").onclick = async () => {
+    const copy = {};
+    let bad = null;
+    $$("[data-ck]").forEach((el) => {
+      const k = el.dataset.ck, l = el.dataset.cl, v = el.value.trim();
+      const def = (DEF[l] || {})[k] || "";
+      if (!v || v === def) return;                       // store only genuine changes
+      if (placeholdersIn(def) !== placeholdersIn(v)) { bad = bad || { k, l, def }; return; }
+      (copy[k] = copy[k] || {})[l] = v;
+    });
+    if (bad) {
+      toast(`"${bad.k}" (${bad.l}) must keep ${placeholdersIn(bad.def) || "its placeholder"} in the text.`, true);
+      return;
+    }
+    try {
+      await api("/settings", { method: "PUT", body: { copy } });
+      toast("✓ Content saved — refresh the store to see it");
+    } catch (e) { toast(e.message, true); }
+  };
+};
+
+/* ================= settings ================= */
+VIEWS.settings = async () => {
+  const s = await api("/settings");
+  const pay = s.payments || {};
+  $("#view").innerHTML = `
+    <div class="topbar"><h1>Settings</h1></div>
+    <div class="grid2" style="align-items:start">
+      <div>
+        <div class="card">
+          <h3>Store info</h3>
+          <div class="grid2">
+            <div class="field"><label>Store name (English)</label><input id="s-name" value="${esc(s.storeName || "Ellie")}"></div>
+            <div class="field"><label>اسم المتجر (عربي)</label><input id="s-name-ar" dir="rtl" value="${esc(s.storeName_ar || "")}" placeholder="إيلي"></div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label>Phone</label><input id="s-phone" value="${esc(s.phone || "")}"></div>
+            <div class="field"><label>WhatsApp number</label><input id="s-wa" value="${esc(s.whatsapp || "")}" placeholder="9627XXXXXXXX"></div>
+          </div>
+          <div class="field"><label>Instagram link</label><input id="s-ig" value="${esc(s.instagram || "")}" placeholder="https://instagram.com/…"></div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>Delivery</h3>
+          <div class="grid2">
+            <div class="field"><label>Delivery fee (JD)</label><input id="s-fee" value="${s.deliveryFee ?? 2}" inputmode="decimal"></div>
+            <div class="field"><label>Free delivery over (JD)</label><input id="s-free" value="${s.freeDeliveryOver ?? 25}" inputmode="decimal"></div>
+            <!-- Printed next to every price on the shop. It was read everywhere and writable
+                 nowhere, so the shop could never have traded in anything but JD. -->
+            <div class="field"><label>Currency shown next to prices</label><input id="s-cur" value="${esc(s.currency || "JD")}" placeholder="JD"></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>Payment options</h3>
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <span class="switch ${pay.cod !== false ? "on" : ""}" id="sw-cod"><span class="tr"></span> 💵 Cash on delivery</span>
+            <span class="switch ${pay.cliq !== false ? "on" : ""}" id="sw-cliq"><span class="tr"></span> 📲 CliQ transfer</span>
+          </div>
+          <div class="field" style="margin-top:16px"><label>CliQ alias / name</label><input id="s-cliq" value="${esc(pay.cliqAlias || "")}" placeholder="ELLIEANA">
+            <div class="hint">Shown to the customer after they order with CliQ.</div></div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>Admin passcode</h3>
+          <div class="field"><label>Passcode</label><input id="s-pass" value="${esc(s.adminPasscode || "")}">
+            <div class="hint">Used to open this dashboard. Keep it simple to remember.</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="save-bar"><span class="msg">Store settings apply instantly after saving.</span>
+      <button class="btn" id="save">💾 Save settings</button></div>`;
+
+  let cod = pay.cod !== false, cliq = pay.cliq !== false;
+  $("#sw-cod").onclick = () => { cod = !cod; $("#sw-cod").classList.toggle("on"); };
+  $("#sw-cliq").onclick = () => { cliq = !cliq; $("#sw-cliq").classList.toggle("on"); };
+  $("#save").onclick = async () => {
+    if (!cod && !cliq) { toast("Keep at least one payment method on.", true); return; }
+    try {
+      await api("/settings", { method: "PUT", body: {
+        storeName: $("#s-name").value.trim() || "Ellie",
+        storeName_ar: $("#s-name-ar").value.trim(),
+        phone: $("#s-phone").value.trim(), whatsapp: $("#s-wa").value.trim(), instagram: $("#s-ig").value.trim(),
+        deliveryFee: parseFloat($("#s-fee").value) || 0,
+        freeDeliveryOver: parseFloat($("#s-free").value) || 0,
+        currency: $("#s-cur").value.trim() || "JD",
+        payments: { cod, cliq, cliqAlias: $("#s-cliq").value.trim() },
+        adminPasscode: $("#s-pass").value.trim(),
+      }});
+      toast("✓ Settings saved");
+    } catch (e) { toast(e.message, true); }
+  };
+};
+
+/* ================= boot ================= */
+
+// Saving is allowed to fall back to this server's own disk when the shared database refuses a
+// write, because an admin that cannot save anything is worse than one that saves locally. What
+// is NOT allowed is letting that happen quietly, so the moment the server reports a degraded
+// write this banner goes up and stays up until a save reaches the database again.
+async function checkSync(info) {
+  try {
+    const sync = info || (await (await fetch("/api/admin/me")).json()).sync;
+    const el = document.getElementById("sync-warn");
+    if (!el) return;
+    if (sync && sync.degraded) {
+      el.innerHTML = "⚠️ Your changes are being saved on this server only, not to the shared database. "
+        + "<span>The phone app will not see them, and they are not backed up. Show this to whoever set up Firebase: "
+        + esc(sync.reason || "Firestore write refused") + "</span>";
+      el.style.display = "";
+      document.body.classList.add("has-sync-warn");
+    } else {
+      el.style.display = "none";
+      document.body.classList.remove("has-sync-warn");
+    }
+  } catch {}
+}
+
+(async () => {
+  try {
+    const r = await fetch("/api/admin/me");
+    if (r.ok) { const info = await r.json(); showShell(); checkSync(info.sync); }
+    else showLogin();
+  } catch { showLogin(); }
+})();
+</script>
+</body>
+</html>
