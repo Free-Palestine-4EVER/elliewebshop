@@ -1,0 +1,188 @@
+rules_version = '2';
+
+// Ellie أنا — Firestore security rules.
+//
+// These rules are the ONLY thing protecting the data. The GoogleService-Info.plist inside the app
+// is public config, not a secret: anyone with the IPA has it. So nothing here may assume the
+// client is honest — every rule is enforced server-side against the signed-in user's uid.
+//
+// The client's rule, which these rules exist to make true rather than merely intended:
+//
+//   "Only owner should be able to see everything. Vets need to see medical history only and the
+//    full chip number (and this preferably with the permission of the owner). No one else can see
+//    the full chip number."
+//
+// `AccessControlService` enforces that inside the app. This file enforces it against everyone
+// else — a modified client, a stolen token, someone with curl. If the two ever disagree, this
+// file wins, and the app is the thing that is wrong.
+//
+// PROPOSED CHANGE (2026-08-10, saint-fetch-store investigation). Two changes from what is
+// currently deployed on ellie-lubb (pulled verbatim via the Firebase Rules REST API to diff
+// against):
+//
+//   1. ADDED a match block for `/orders/{orderId}` — see that section below. The deployed rules
+//      have NO rule for `orders` at all, so every read/write to it falls through to the
+//      catch-all `allow read, write: if false`. server.py DOES push orders to this collection
+//      (`_REMOTE = {"products", "categories", "settings", "orders"}` in server.py), so this is a
+//      second, independent bug from the one that produced the reported 403 — right now orders
+//      would be denied by these rules even for a correctly-provisioned shop admin.
+//   2. CHANGED `/admins/{uid}` from a bare `allow read: if isSignedIn()` to a get/list split —
+//      see that section below for why.
+//
+// Neither change is the fix for the specific 403 that was reported and reproduced. That 403 is
+// caused by a stale/missing `admins/{uid}` DOCUMENT for the currently signed-in uid, which is a
+// data problem the rules already anticipate correctly (see isShopAdmin() below) and which rules
+// cannot fix — see the investigation notes for the exact uid and the one-line console fix.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // The shop's owner, editing her catalog and her storefront from inside the app (or from the
+    // saint-fetch-store admin, which authenticates as the same Firebase user).
+    //
+    // Deliberately a lookup rather than a hardcoded uid or a custom claim: a hardcoded uid means
+    // editing this file to hand over the business, and a custom claim needs the Admin SDK to set,
+    // which is exactly the thing we are avoiding by making the phone the CMS.
+    //
+    // Note what this does NOT grant. A shop admin gets `catalog/**` and `site/**` and nothing
+    // else. They have no more access to a customer's pet's medical history than a stranger does.
+    // Selling someone food is not a reason to read their dog's file.
+    function isShopAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.enabled == true;
+    }
+
+    // A grant is a document the OWNER writes under their own pet, named for the vet's uid. A vet
+    // proves access by the existence of that document — they can never mint one for themselves,
+    // because the write rule below only lets the owner create it.
+    //
+    // Expiry is checked here, not only in the app: a lapsed grant stops working against the
+    // database itself, not merely against the UI that draws it.
+    function grantDoc(ownerUid, petId) {
+      return get(/databases/$(database)/documents/users/$(ownerUid)/pets/$(petId)/grants/$(request.auth.uid));
+    }
+
+    function hasActiveGrant(ownerUid, petId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(ownerUid)/pets/$(petId)/grants/$(request.auth.uid))
+        && grantDoc(ownerUid, petId).data.revokedAt == null
+        && (grantDoc(ownerUid, petId).data.expiresAt == null
+            || grantDoc(ownerUid, petId).data.expiresAt > request.time);
+    }
+
+    // ── The owner's own world (the future iOS app's data) ─────────────────────────────────
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      // A pet's medical history is the most sensitive thing in the app. It is scoped under the
+      // owner so it can never be listed globally. A vet may READ one — never write, never list —
+      // and only while the owner's grant for that specific pet is live.
+      match /pets/{petId} {
+        allow read: if isOwner(uid) || hasActiveGrant(uid, petId);
+        allow write: if isOwner(uid);
+
+        // The grants themselves. Only the owner may create, change or revoke one — that is the
+        // whole point, and it is why a vet cannot escalate their own access. A vet may read the
+        // grant naming them, so their app can show what they have been given and when it lapses.
+        match /grants/{vetUid} {
+          allow read: if isOwner(uid) || isOwner(vetUid);
+          allow write: if isOwner(uid);
+        }
+      }
+    }
+
+    // ── The shared shelf ───────────────────────────────────────────────────────────────────
+    //
+    // One catalog, read by the iOS app and the website alike. Public read, because a storefront
+    // that demands a login before it will show a price is not a storefront.
+    //
+    // Writes are the shop owner's, made from the admin section of the app or the saint-fetch-store
+    // admin dashboard — both authenticate as the same signed-in Firebase user and are checked by
+    // the same isShopAdmin() lookup. A bulk CSV importer running with Admin SDK credentials would
+    // bypass these rules entirely (Admin SDK access is not subject to rules at all).
+    //
+    // Note the path shape — `catalog/products` is a DOCUMENT and `catalog/products/items` is the
+    // COLLECTION beneath it. See CatalogSchema.swift for why it has to be that way.
+    match /catalog/products {
+      allow read: if true;
+      allow write: if isShopAdmin();
+
+      match /items/{sku} {
+        allow read: if true;
+        allow write: if isShopAdmin();
+      }
+    }
+
+    // ── The storefront's own content ───────────────────────────────────────────────────────
+    //
+    // The headless CMS. Every editable string, banner and merchandised row on the website lives
+    // here, so the owner can change the site from her phone (or the web admin) without a rebuild
+    // or a developer. `site/storeSettings` and `site/storeCategories` (the webshop's own docs)
+    // live under this same wildcard on purpose, alongside the app's `site/content`,
+    // `site/collections` and `site/banners` — same rule, different doc names, no rules split
+    // needed for the webshop to coexist with the app here.
+    match /site/{document=**} {
+      allow read: if true;
+      allow write: if isShopAdmin();
+    }
+
+    // ── Orders (the webshop's own top-level collection; the app does not read this) ───────
+    //
+    // One document per order (`orders/AE-1001`), never a big array doc.
+    //
+    // No client ever touches this collection. There is no Firebase SDK in `public/` at all —
+    // checkout is a `fetch("/api/orders")` to the Python server (public/cart.html), and it is
+    // `firestore_store.push_order()` that writes here, authenticated as the shop admin. Order
+    // tracking is the same shape: server-side read, rendered by server.py. So the browser needs
+    // no access to this collection whatsoever, and the rule is simply isShopAdmin().
+    //
+    // This is deliberately NOT `allow create: if true`. That would be the right rule if the
+    // storefront wrote its own orders from the browser — it does not, so a public create grants
+    // nothing the shop needs while letting anyone with curl write arbitrary documents into the
+    // order log. An order doc carries a name, a phone number and an address; the collection is
+    // closed at both ends.
+    match /orders/{orderId} {
+      allow read, write: if isShopAdmin();
+    }
+
+    // ── Who the admins are ─────────────────────────────────────────────────────────────────
+    //
+    // Every signed-in user (including, later, an ordinary pet-owner in the iOS app) may confirm
+    // THEIR OWN admin status — the app needs that to show or hide its admin section. They should
+    // not be able to enumerate every other admin's uid, which a bare `allow read` permits for a
+    // collection-level list query, not only a per-document get. Split into get vs. list so a
+    // signed-in stranger can ask "am I an admin" but not "who are all the admins".
+    // CHANGED from the deployed rules (deployed: `allow read: if isSignedIn()`, no list/get split).
+    match /admins/{uid} {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // ── Vet directory ──────────────────────────────────────────────────────────────────────
+    //
+    // A verified clinic is public information — that is what a directory is for. An unverified one
+    // is not listed, so a vet cannot make themselves findable merely by claiming a licence number.
+    // Verification is set by an admin out of band; no client can write here.
+    match /vets/{vetUid} {
+      allow read: if resource.data.verified == true || isOwner(vetUid);
+      allow write: if false;
+    }
+
+    // Anything not matched above is denied. Left explicit rather than implicit, because a future
+    // collection added without a rule should fail loudly rather than inherit access from a
+    // catch-all someone left open.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

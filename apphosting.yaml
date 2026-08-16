@@ -1,0 +1,51 @@
+# Firebase App Hosting — the deploy target for this shop.
+#
+# WHY THIS AND NOT VERCEL: *.vercel.app is unreachable from Jordan, which is where the client and
+# every customer is. App Hosting runs the app on Cloud Run behind Firebase Hosting, which is
+# reachable, and it puts the server in the same project as the Firestore database it reads.
+#
+# WHY THAT MATTERS BEYOND REACHABILITY: on Cloud Run the app authenticates to Firestore through
+# Application Default Credentials — the runtime service account — so there is no service-account
+# key to generate, paste into an env var, or leak. It also means writes go through the Admin SDK,
+# which bypasses the security rules that refused every write from the old shop.
+#
+# Requires the Blaze plan. Spark cannot run server-side rendering at all.
+
+runConfig:
+  # The shop is one small business in Amman. Scaling to zero keeps the bill at zero overnight; the
+  # cold start costs a second on the first visit after a quiet spell, which is the right trade at
+  # this traffic. Raise minInstances to 1 if that first visit ever matters more than the cost.
+  minInstances: 0
+  maxInstances: 3
+  concurrency: 80
+  cpu: 1
+  memoryMiB: 512
+
+env:
+  # The admin passcode. NOT in this file and NOT in the settings document: the previous repo
+  # shipped `data/settings.json` with the passcode in it to a public GitHub repository, and this
+  # is the arrangement that stops that happening again.
+  #
+  # Create both secrets before the first deploy:
+  #   firebase apphosting:secrets:set admin-passcode --project ellie-lubb
+  #   firebase apphosting:secrets:set admin-secret   --project ellie-lubb
+  - variable: ADMIN_PASSCODE
+    secret: admin-passcode
+    availability:
+      - RUNTIME
+
+  # Signs admin session cookies. MUST be set and MUST be stable: without it each instance
+  # generates its own key at boot, so a session minted by one instance is rejected by the next and
+  # the owner is logged out at random. Any long random string.
+  - variable: ADMIN_SECRET
+    secret: admin-secret
+    availability:
+      - RUNTIME
+
+  # Absolute base for Open Graph and Twitter image URLs, so a link shared on WhatsApp previews
+  # with a picture instead of a broken one.
+  - variable: SITE_ORIGIN
+    value: https://ellie-lubb.web.app
+    availability:
+      - BUILD
+      - RUNTIME
