@@ -56,7 +56,7 @@
      edge without being drawn one; `--hair` is a genuine hairline, replacing the 1.5px lavender
      border that used to outline every single element on the page. Boxes-inside-boxes is the
      other half of what read as cheap. */
-  --paper:#FBFAFD;
+  --paper:#F5F3FB;
   --hair:rgba(51,41,74,.09);
   --hair-strong:rgba(51,41,74,.16);
 
